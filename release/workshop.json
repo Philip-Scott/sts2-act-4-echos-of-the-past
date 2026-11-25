@@ -1,6 +1,6 @@
 {
   "title": "Act 4: Echos of the Past",
-  "changeNote": "## 1.6.0 Changes\n\n- Blitz runs now continue to Act 4: The Watcher, a Rest Site, the Blitz Shop, the Corrupted Player Elite when you have saved opponents, and the Architect. Standard runs are unchanged.\n- Defeating the Act 3 boss in Blitz grants a Rare card choice and a potion.\n- Blitz keeps its own Corrupted Players, separate from other runs. The Blitz lobby can view and reset them.\n- In Blitz, Corrupted Players gain more HP at Ascension 3 (Tough Enemies) and Echo Shard at Ascension 4 (Deadly Enemies).\n- In Blitz, The Last Wish grants a random relic instead of 99 Gold.\n",
+  "changeNote": "## 1.6.1 Changes\n\n- Updated for Slay the Spire 2 public-beta v0.114.0, which changed game code the mod relies on.\n- Fixed a crash when starting or continuing a run after several others in the same session: the game's new run preloading could no longer find the mod's Calm and Wrath enchantments.\n",
   "dependencies": [
     3737335127
   ]

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.6.1 Changes
 
 - Updated for Slay the Spire 2 public-beta v0.114.0, which changed game code
   the mod relies on.
