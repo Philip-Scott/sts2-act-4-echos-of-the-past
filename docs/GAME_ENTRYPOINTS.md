@@ -3,7 +3,7 @@
 Snapshot: **2026-09-12**, working tree based on `b8bb892`, **including uncommitted and untracked C# changes**. This describes the source currently present, not necessarily the installed DLL or published release.
 Watcher content, enchantment, stance-visual, audio and relic-hook rows updated **2026-09-15**; the patch census retains the original snapshot scope.
 
-Declared compatibility: Slay the Spire 2 **public-beta 0.113.0** (build `26625880`, game commit `16ac0fe3`), **BaseLib 3.4.8**, .NET 9, Godot.NET SDK 4.5.1. See [project references](../TheArchitect.csproj), [mod manifest](../TheArchitect.json), and [README](../README.md). Game and Harmony assemblies come from the selected local game installation, not version-pinned NuGet packages. The manifest declares minimum versions, not a guarantee of compatibility with later versions.
+Declared compatibility: Slay the Spire 2 **public-beta 0.114.0** (build `26909018`, game commit `a7b9a9c0`), **BaseLib 3.4.8**, .NET 9, Godot.NET SDK 4.5.1. See [project references](../TheArchitect.csproj), [mod manifest](../TheArchitect.json), and [README](../README.md). Game and Harmony assemblies come from the selected local game installation, not version-pinned NuGet packages. The manifest declares minimum versions, not a guarantee of compatibility with later versions.
 
 ## Bottom line
 
@@ -88,6 +88,7 @@ Paths below are relative to `TheArchitectCode/`. Each row is one `[HarmonyPatch]
 | `FinishArchitectWithoutRewardsPatch` | `NCombatUi.OnCombatWon` | Pre | Skip normal rewards and defer terminal handling. **High** UI/combat completion order. |
 | `ResumeFinishedArchitectPatch` | `CombatRoom.StartPreFinishedCombat` | Pre | Complete a reloaded finished encounter. **High** reload internals. |
 | `ArchitectOutcomePatch` | `RunManager.OnEnded` | Pre | Record Architect win/loss and successor before setting native victory to true. **High**, progression/save side effects. |
+| `ModdedModelLookupIdentity` | `ModelDb.Get(Type)` | Transpiler | Resolve each type's registered ID instead of regenerating it; once tiered, the lookup inlines past BaseLib's `GetEntry` prefix, and v0.114 run preloading enumerates every enchantment. **Medium**, requires exactly one `GetId(Type)` call. |
 | `ArchitectVictoryRoomPatch` | `AbstractRoom.IsVictoryRoom` getter | Post | Expose terminal Architect room as victory. **Medium**, native ending predicates. |
 | `ArchitectCharacterEpochPatch` | `ProgressSaveManager.ObtainCharUnlockEpoch` | Pre | Suppress nonexistent Act 4 character epoch. **High**, native progression table assumptions. |
 | `ArchitectGameOverPatch` | `RunState.IsGameOver` getter | Post | Mark finished Architect encounter terminal. **Medium**, native completion predicates. |

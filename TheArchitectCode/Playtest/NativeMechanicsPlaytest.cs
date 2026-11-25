@@ -18,6 +18,7 @@ using MegaCrit.Sts2.Core.Nodes.GodotExtensions;
 using MegaCrit.Sts2.Core.Nodes.Rooms;
 using MegaCrit.Sts2.Core.Saves;
 using MegaCrit.Sts2.Core.Saves.Runs;
+using MegaCrit.Sts2.Core.Settings;
 using MegaCrit.Sts2.addons.mega_text;
 using TheArchitect.TheArchitectCode.CorruptedPlayerCombat;
 using TheArchitect.TheArchitectCode.Lifecycle;
@@ -32,6 +33,21 @@ internal static class NativeMechanicsPlaytest
     {
         if (!NativeDemoSafety.Enabled)
             throw new InvalidOperationException("Mechanics probes require the disposable smoke environment.");
+        // The probes read hand miniatures synchronously after rebuilding the hand, so cards must not be in flight.
+        var fastMode = SaveManager.Instance.PrefsSave.FastMode;
+        SaveManager.Instance.PrefsSave.FastMode = FastModeType.Instant;
+        try
+        {
+            await Probe(human, actor, previewsOnly);
+        }
+        finally
+        {
+            SaveManager.Instance.PrefsSave.FastMode = fastMode;
+        }
+    }
+
+    private static async Task Probe(Player human, NativeCorruptedPlayer actor, bool previewsOnly)
+    {
         var combat = human.Creature.CombatState!;
         var context = new ThrowingPlayerChoiceContext();
         await CreatureCmd.SetMaxHp(human.Creature, 1000);

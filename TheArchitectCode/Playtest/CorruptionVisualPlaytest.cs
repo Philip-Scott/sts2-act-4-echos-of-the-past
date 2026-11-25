@@ -239,7 +239,7 @@ internal static class CorruptionVisualPlaytest
         await Task.Delay(100);
         await Capture(label, "death");
         await death;
-        Require(actor.Cleaned && actor.Body.GetCreatureNode() == null,
+        Require(actor.Cleaned && MegaCrit.Sts2.Core.Nodes.Rooms.NCombatRoom.Instance?.GetCreatureNode(actor.Body) == null,
             $"{label}: native death removes and cleans the Corrupted Player");
         Require(!GodotObject.IsInstanceValid(orbs) || !orbs.Visible,
             $"{label}: native orb UI is hidden or freed after death");

@@ -89,8 +89,8 @@ internal partial class CorruptedDeckPreview : Control, IScreenContext
 
         hotkeys = NHotkeyManager.Instance ?? throw new InvalidOperationException("The menu hotkey manager is unavailable.");
         hotkeys.AddBlockingScreen(this);
-        hotkeys.PushHotkeyPressedBinding(MegaInput.cancel, Back);
-        hotkeys.PushHotkeyPressedBinding(MegaInput.pauseAndBack, Back);
+        hotkeys.PushHotkeyPressedBinding(MegaInput.cancel, this, Back);
+        hotkeys.PushHotkeyPressedBinding(MegaInput.pauseAndBack, this, Back);
         Render();
     }
 
@@ -261,8 +261,8 @@ internal partial class CorruptedDeckPreview : Control, IScreenContext
     {
         ClearInspection();
         NHoverTipSet.Clear();
-        hotkeys.RemoveHotkeyPressedBinding(MegaInput.cancel, Back);
-        hotkeys.RemoveHotkeyPressedBinding(MegaInput.pauseAndBack, Back);
+        hotkeys.RemoveHotkeyPressedBinding(MegaInput.cancel, this, Back);
+        hotkeys.RemoveHotkeyPressedBinding(MegaInput.pauseAndBack, this, Back);
         hotkeys.RemoveBlockingScreen(this);
     }
 }

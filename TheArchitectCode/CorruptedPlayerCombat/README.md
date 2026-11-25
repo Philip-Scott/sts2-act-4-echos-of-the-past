@@ -284,7 +284,7 @@ The separate snapshot/base-game crash-transaction gap remains tracked in #12.
 
 ## Isolated native runtime checks
 
-Target: public-beta v0.113.0, commit `16ac0fe3`, Steam build `26625880`,
+Target: public-beta v0.114.0, commit `a7b9a9c0`, Steam build `26909018`,
 BaseLib 3.4.8 and .NET 9.
 
 ```sh

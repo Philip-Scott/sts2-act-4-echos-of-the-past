@@ -498,7 +498,11 @@ internal static class NativePartyPlaytest
             Require(cards.Length > 0, $"{panels.Length}: member {index} has hoverable cards");
             foreach (var card in cards)
             {
-                var model = card.GetChildren().OfType<NCard>().Single().Model;
+                // Layout invalidation re-slots the hand, so a card can still be flying to its face.
+                for (var frame = 0; frame < 600 && !card.GetChildren().OfType<NCard>().Any(); frame++)
+                    await game.AwaitProcessFrame();
+                var model = card.GetChildren().OfType<NCard>().SingleOrDefault()?.Model ??
+                    throw new InvalidOperationException($"{panels.Length}: member {index} card never settled on its face");
                 var rect = card.GetGlobalTransform() * new Rect2(Vector2.Zero, card.Size);
                 foreach (var fraction in new[] { 0.2f, 0.5f, 0.8f })
                 {

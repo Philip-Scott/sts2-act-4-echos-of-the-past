@@ -7,8 +7,8 @@ For installation, see the [installation guide](../release/INSTALL.md).
 
 ## Compatibility
 
-The current version targets Steam's **public-beta**, game **v0.113.0**
-(Steam build `26625880`, game commit `16ac0fe3`), with **BaseLib 3.4.8**.
+The current version targets Steam's **public-beta**, game **v0.114.0**
+(Steam build `26909018`, game commit `a7b9a9c0`), with **BaseLib 3.4.8**.
 It supports single-player and multiplayer runs. All participants must use matching
 game, mod and content versions. Disable other fourth-act mods, including Act4Heart,
 before playing.

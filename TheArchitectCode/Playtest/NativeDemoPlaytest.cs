@@ -360,8 +360,8 @@ internal static class NativeDemoPlaytest
         {
             if (actor.Body.CombatState != null)
                 return;
-            Require(actor.Body.GetCreatureNode() == null && GodotObject.IsInstanceValid(orbManager),
-                $"death removed the room lookup while the orb UI still exists (node={actor.Body.GetCreatureNode() != null}, " +
+            Require(MegaCrit.Sts2.Core.Nodes.Rooms.NCombatRoom.Instance?.GetCreatureNode(actor.Body) == null && GodotObject.IsInstanceValid(orbManager),
+                $"death removed the room lookup while the orb UI still exists (node={MegaCrit.Sts2.Core.Nodes.Rooms.NCombatRoom.Instance?.GetCreatureNode(actor.Body) != null}, " +
                 $"orbs={GodotObject.IsInstanceValid(orbManager)}, cleaned={actor.Cleaned})");
             Require(!orbManager.Visible && orbManager.DefaultFocusOwner == actorNode.Hitbox,
                 $"dead actor orb UI was hidden and emptied before deferred refresh (visible={orbManager.Visible}, " +

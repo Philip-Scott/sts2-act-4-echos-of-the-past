@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Updated for Slay the Spire 2 public-beta v0.114.0, which changed game code
+  the mod relies on.
+- Fixed a crash when starting or continuing a run after several others in the
+  same session: the game's new run preloading could no longer find the mod's
+  Calm and Wrath enchantments.
+
 ## 1.6.0 Changes
 
 Released November 21, 2026 at 7:51 p.m. PST.

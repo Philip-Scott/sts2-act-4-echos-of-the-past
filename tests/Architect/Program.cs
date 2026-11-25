@@ -42,7 +42,7 @@ decimal Capped(ArchitectInvinciblePower power, Creature owner, decimal amount, V
     power.ModifyHpLostAfterOstyLate(owner, amount, props, null, null);
 
 void Hit(ArchitectInvinciblePower power, Creature owner, decimal amount, ValueProp props = ValueProp.Move) =>
-    owner.LoseHpInternal(Capped(power, owner, amount, props), props);
+    owner.LoseHpInternal(Capped(power, owner, amount, props));
 
 Test("cap: opts into native multiplayer power scaling", () =>
 {
@@ -124,7 +124,7 @@ foreach (int limit in new[] { 200, 300, 520, 780, 1040, 1170, 1560 })
         var (other, _) = Power(limit);
         Check(Capped(power, other, 500) == 500);
         power.RemoveInternal();
-        owner.LoseHpInternal(50, ValueProp.Move);
+        owner.LoseHpInternal(50);
         Check(power.DisplayAmount == limit);
     });
 
@@ -132,7 +132,7 @@ foreach (int limit in new[] { 200, 300, 520, 780, 1040, 1170, 1560 })
     {
         var (owner, power) = Power(limit);
         owner.Reset();
-        owner.LoseHpInternal(50, ValueProp.Move);
+        owner.LoseHpInternal(50);
         Check(power.DisplayAmount == limit && owner.Powers.Count == 0);
     });
 
@@ -148,7 +148,7 @@ foreach (int limit in new[] { 200, 300, 520, 780, 1040, 1170, 1560 })
             else
                 power.RemoveInternal();
             Check(owner.HpDisplay == HpDisplay.Normal);
-            owner.LoseHpInternal(50, ValueProp.Move);
+            owner.LoseHpInternal(50);
             Check(owner.HpDisplay == HpDisplay.Normal, "The removed power must not change the display.");
         }
     });
@@ -209,6 +209,7 @@ foreach (var hasCorruptedPlayers in new[] { true, false })
 UnwrittenBonusTests.Run(Test);
 WatcherRelicTests.Run(Test);
 ModdedRelicPoolIdentityTests.Run(Test, Check);
+ModdedModelLookupIdentityTests.Run(Test, Check);
 WatcherAudioTests.Run(Test);
 HistoryIconTests.Run(Test);
 ArchitectMusicTests.Run(Test);
