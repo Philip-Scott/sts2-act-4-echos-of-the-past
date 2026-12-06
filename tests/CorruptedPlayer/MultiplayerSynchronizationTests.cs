@@ -39,6 +39,35 @@ internal static class MultiplayerSynchronizationTests
             Check(network.Peers.Values.All(peer => !peer.Sync.IsReady && !peer.State.Entered && peer.Errors.Count > 0));
             Check(network.ClientLineageReads == 0 && network.LineageReads == 1);
         });
+        test("unexpected client validation exceptions reject instead of silently stalling the host", () =>
+        {
+            var network = new Network(3) { CrashContentFor = 30 };
+            network.Start();
+            var tasks = network.Peers.Values.Select(peer => peer.Sync.EnsureEntry()).ToArray();
+            network.Pump();
+            Check(tasks.All(task => task.IsFaulted));
+            Check(network.Peers[10].Errors.Single().Contains("Participant 30") &&
+                network.Peers[10].Errors.Single().Contains(nameof(NullReferenceException)));
+            Check(network.Peers.Values.All(peer => !peer.State.Entered && peer.Errors.Count > 0));
+        });
+        test("timeouts name the missing peer, and abandoned runs time out silently", () =>
+        {
+            var network = new Network(3, TimeSpan.FromMilliseconds(20));
+            network.Start();
+            network.HeldAcknowledgements.Add(30);
+            var host = network.Peers[10].Sync.EnsureEntry();
+            network.Pump();
+            Check(network.Peers[10].Sync.Describe() == "host is waiting for acknowledgements from 30");
+            Check(((Task)host).ContinueWith(_ => { }).Wait(5000) && host.IsFaulted);
+            Check(network.Peers[10].Errors.Single().Contains("acknowledgements from 30"));
+            var abandoned = new Network(2, TimeSpan.FromMilliseconds(20)) { Current = false };
+            abandoned.Start();
+            var stale = abandoned.Peers[10].Sync.EnsureEntry();
+            abandoned.HeldAcknowledgements.Add(20);
+            abandoned.Pump();
+            Check(((Task)stale).ContinueWith(_ => { }).Wait(5000) && stale.IsCanceled);
+            Check(abandoned.Peers.Values.All(peer => peer.Errors.Count == 0));
+        });
         test("host lineage corruption is broadcast and never replaced with local client snapshots", () =>
         {
             var network = new Network(2) { RejectLineageRead = true };
@@ -178,13 +207,16 @@ internal static class MultiplayerSynchronizationTests
         private readonly List<(ulong Sender, ulong Target, ArchitectPartyPacket Message)> held = [];
         internal CorruptedPartyEnvelope? Lineage;
         internal int LineageReads, ClientLineageReads, LargestPacket, PrepareChunks;
-        internal ulong? RejectContentFor;
+        internal ulong? RejectContentFor, CrashContentFor;
+        internal bool Current = true;
+        private readonly TimeSpan? timeout;
         internal bool RejectLineageRead;
 
         private static Guid Profile(ulong id) => Guid.Parse($"{id:x8}-0000-0000-0000-000000000000");
 
-        internal Network(int count)
+        internal Network(int count, TimeSpan? timeout = null)
         {
+            this.timeout = timeout;
             PlayerIds = Enumerable.Range(1, count).Select(index => (ulong)index * 10).ToArray();
             var card = JsonSerializer.Deserialize<JsonElement>("""{"id":"CARD.STRIKE_IRONCLAD"}""");
             var members = PlayerIds.Select(id => new CorruptedPartyMember(Profile(id),
@@ -217,8 +249,11 @@ internal static class MultiplayerSynchronizationTests
                 {
                     if (RejectContentFor == id && party.Lineage != null)
                         throw new JsonException("Required native character/card model is missing.");
+                    if (CrashContentFor == id && party.Lineage != null)
+                        throw new NullReferenceException("Native model lookup crashed.");
                 },
-                (packet, target) => Send(id, packet, target), errors.Add, () => true);
+                (packet, target) => Send(id, packet, target), errors.Add, () => true,
+                IsCurrent: () => Current, Timeout: timeout);
             Peers[id] = new Peer(state, new PartySynchronizer(environment), errors);
         }
 

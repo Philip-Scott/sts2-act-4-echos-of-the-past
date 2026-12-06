@@ -76,7 +76,9 @@ public static class ArchitectMultiplayer
                 else
                     net.SendMessage(wrapper);
             },
-            NativeCorruptedPlayerPreflight.Show, () => net.IsConnected));
+            NativeCorruptedPlayerPreflight.Show, () => net.IsConnected,
+            message => MainFile.Logger.Info(message),
+            () => ReferenceEquals(RunManager.Instance.DebugOnlyGetState(), state)));
     });
 
     internal static void Receive(ArchitectPartyPacket message, ulong sender)
@@ -84,6 +86,8 @@ public static class ArchitectMultiplayer
         var run = RunManager.Instance.DebugOnlyGetState();
         if (run != null && IsMultiplayer(RunManager.Instance))
             Get(run).Receive(message, sender);
+        else
+            MainFile.Logger.Warn($"Dropped Architect party {message.Kind} from {sender}: no active multiplayer run.");
     }
 
     internal static long RecordOutcome(IRunState run, string outcome)

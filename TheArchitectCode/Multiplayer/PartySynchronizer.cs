@@ -29,7 +29,10 @@ internal sealed record PartySyncEnvironment(
     Action<FrozenCorruptedParty> ValidateContent,
     Action<ArchitectPartyPacket, ulong?> Send,
     Action<string> ShowError,
-    Func<bool> IsConnected);
+    Func<bool> IsConnected,
+    Action<string>? Log = null,
+    Func<bool>? IsCurrent = null,
+    TimeSpan? Timeout = null);
 
 internal sealed class PartySynchronizer
 {
@@ -81,10 +84,9 @@ internal sealed class PartySynchronizer
             else
                 Send(ArchitectPartyMessageKind.Identity, localProfile.ToString("N"));
         }
-        catch (Exception failure) when (failure is JsonException or IOException or UnauthorizedAccessException or
-            InvalidOperationException or NotSupportedException or FormatException or SocketException or TimeoutException)
+        catch (Exception failure)
         {
-            Fail(failure.Message);
+            Fail(failure);
         }
     }
 
@@ -105,20 +107,34 @@ internal sealed class PartySynchronizer
                     Send(ArchitectPartyMessageKind.EntryRequest, localProfile.ToString("N"));
             }
         }
-        catch (Exception failure) when (failure is JsonException or IOException or UnauthorizedAccessException or
-            InvalidOperationException or NotSupportedException or FormatException or SocketException or TimeoutException)
+        catch (Exception failure)
         {
-            Fail(failure.Message);
+            Fail(failure);
         }
-        if (await Task.WhenAny(ready.Task, Task.Delay(TimeSpan.FromSeconds(45))) != ready.Task)
-            Fail("Timed out synchronizing the Architect party. All original participants must be connected with matching mod content.");
+        if (await Task.WhenAny(ready.Task, Task.Delay(environment.Timeout ?? TimeSpan.FromSeconds(45))) != ready.Task)
+        {
+            // The run may have been abandoned (quit to menu/reload) while this entry was pending.
+            if (environment.IsCurrent?.Invoke() == false)
+            {
+                Log($"Abandoned pending Architect party synchronization for a run that is no longer active ({Describe()}).");
+                ready.TrySetCanceled();
+            }
+            else
+                Fail($"Timed out synchronizing the Architect party ({Describe()}). " +
+                    "All original participants must be connected with matching mod content.");
+        }
         await ready.Task;
     }
 
     internal void Receive(ArchitectPartyPacket message, ulong sender)
     {
         if (message.Seed != environment.Seed || !originalPlayers.Contains(sender))
+        {
+            Log($"Ignored Architect party {message.Kind} from {sender}: " +
+                (message.Seed != environment.Seed ? $"seed {message.Seed} != {environment.Seed}" : "not an original participant") + ".");
             return;
+        }
+        Log($"Received Architect party {message.Kind} from {sender}{ChunkLabel(message)}.");
         Start();
         try
         {
@@ -126,6 +142,7 @@ internal sealed class PartySynchronizer
                 throw new JsonException("Invalid Architect multiplayer message.");
             if (error != null)
             {
+                Log($"Ignoring Architect party {message.Kind} from {sender} after an earlier failure: {error}");
                 if (IsHost && sender != host)
                     Send(ArchitectPartyMessageKind.Failure, error, target: sender);
                 return;
@@ -139,10 +156,9 @@ internal sealed class PartySynchronizer
                 ReceiveAsClient(message);
             }
         }
-        catch (Exception failure) when (failure is JsonException or IOException or UnauthorizedAccessException or
-            InvalidOperationException or NotSupportedException or FormatException or SocketException or TimeoutException)
+        catch (Exception failure)
         {
-            Fail(failure.Message);
+            Fail(failure);
         }
     }
 
@@ -177,7 +193,7 @@ internal sealed class PartySynchronizer
                     Commit();
                 break;
             case ArchitectPartyMessageKind.Reject:
-                Fail($"A participant could not validate the Architect party: {message.Payload}");
+                Fail($"Participant {sender} could not validate the Architect party: {message.Payload}");
                 break;
             default:
                 throw new JsonException("A client attempted to send a host-only Architect party message.");
@@ -310,7 +326,54 @@ internal sealed class PartySynchronizer
         {
             Kind = kind, Seed = environment.Seed, Payload = body, Digest = digest, Index = index, Count = count
         };
+        Log($"Sending Architect party {kind} to {(target is { } peer ? peer.ToString() : IsHost ? "all clients" : "host")}" +
+            $"{ChunkLabel(message)}.");
         environment.Send(message, target);
+    }
+
+    private static string ChunkLabel(ArchitectPartyPacket message) =>
+        message.Kind == ArchitectPartyMessageKind.Prepare ? $" (chunk {message.Index + 1}/{message.Count})" : "";
+
+    private void Log(string message) => environment.Log?.Invoke($"[{environment.LocalPlayer}] {message}");
+
+    // Summarizes which peer/step the protocol is still waiting on, for timeout diagnostics.
+    internal string Describe()
+    {
+        if (committed)
+            return "committed";
+        if (IsHost)
+        {
+            var missingIdentities = originalPlayers.Where(id => !identities.ContainsKey(id)).ToArray();
+            if (missingIdentities.Length > 0)
+                return $"host is waiting for profile identities from {string.Join(", ", missingIdentities)}";
+            if (!requested)
+                return "host has not started entry";
+            if (state.Origin == null)
+                return "host has not bound the original party";
+            if (consensus == null)
+                return "host has not prepared the party";
+            var missing = consensus.Missing.ToArray();
+            return missing.Length > 0
+                ? $"host is waiting for acknowledgements from {string.Join(", ", missing)}"
+                : "host is committing";
+        }
+        if (consensus == null)
+            return payload.Progress is { } progress
+                ? $"client received {progress} party chunks from host {host}"
+                : $"client is waiting for the party from host {host}";
+        return $"client is waiting for host {host} to commit";
+    }
+
+    private void Fail(Exception failure)
+    {
+        if (failure is not (JsonException or IOException or UnauthorizedAccessException or InvalidOperationException or
+            NotSupportedException or FormatException or SocketException or TimeoutException))
+        {
+            Log($"Unexpected Architect party synchronization exception: {failure}");
+            Fail($"{failure.GetType().Name}: {failure.Message}");
+            return;
+        }
+        Fail(failure.Message);
     }
 
     private void Fail(string reason, bool notifyHost = true)
@@ -320,6 +383,7 @@ internal sealed class PartySynchronizer
         error = ("Architect multiplayer synchronization failed: " + reason)[..Math.Min(
             PartyPayloadBuffer.ChunkSize, "Architect multiplayer synchronization failed: ".Length + reason.Length)];
         consensus?.Reject(error);
+        Log(error);
         if (environment.IsConnected() && (IsHost || notifyHost))
             Send(IsHost ? ArchitectPartyMessageKind.Failure : ArchitectPartyMessageKind.Reject, error);
         ready.TrySetException(new InvalidOperationException(error));

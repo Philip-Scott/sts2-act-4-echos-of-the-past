@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased Changes
+
+- Multiplayer: when a player's game can't validate the Act 4 party, the host
+  now shows the real reason instead of a generic timeout after 45 seconds.
+- Multiplayer: the Act 4 sync timeout now names the player or step it is still
+  waiting on, and every sync message is written to the game log.
+- Multiplayer: quitting to the menu while the Act 4 sync is pending no longer
+  shows a stale sync error after reloading.
+
 ## 1.6.1 Changes
 
 - Updated for Slay the Spire 2 public-beta v0.114.0, which changed game code

@@ -11,6 +11,7 @@ public sealed class PartyEntryConsensus
     public string Digest { get; }
     public string? Error { get; private set; }
     public bool Ready => Error == null && acknowledgements.SetEquals(participants);
+    public IEnumerable<ulong> Missing => participants.Except(acknowledgements).Order();
 
     public PartyEntryConsensus(FrozenCorruptedParty party, IReadOnlyCollection<ulong> originalPlayers, ulong host)
     {
@@ -41,6 +42,8 @@ internal sealed class PartyPayloadBuffer
     private string[]? chunks;
     private string? digest;
     private int total;
+
+    public string? Progress => chunks == null ? null : $"{total}/{chunks.Length}";
 
     public string? Add(string payloadDigest, int index, int count, string chunk)
     {
