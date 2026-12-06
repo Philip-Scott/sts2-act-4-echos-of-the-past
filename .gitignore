@@ -14,3 +14,4 @@ artifacts/
 ci/
 obj/
 mod-uploader.log
+__pycache__/
