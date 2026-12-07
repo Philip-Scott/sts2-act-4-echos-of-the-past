@@ -12,13 +12,13 @@ internal static class HistoryIconTests
         test("history icons: serialized model IDs resolve without ModelDb lookups", () =>
         {
             Check(ArchitectHistoryIcons.Resolve(new ModelId("EVENT", "THEARCHITECT-THE_UNWRITTEN"), false),
-                "res://TheArchitect/images/map/the_watcher.png");
+                "res://TheArchitect/images/run_history/the_watcher.png");
             Check(ArchitectHistoryIcons.Resolve(new ModelId("EVENT", "THEARCHITECT-THE_UNWRITTEN"), true),
-                "res://TheArchitect/images/map/the_watcher_outline.png");
+                "res://TheArchitect/images/run_history/the_watcher_outline.png");
             Check(ArchitectHistoryIcons.Resolve(new ModelId("ENCOUNTER", "THEARCHITECT-ARCHITECT_ENCOUNTER"), false),
-                "res://TheArchitect/images/map/architect_boss.png");
+                "res://TheArchitect/images/run_history/architect_boss.png");
             Check(ArchitectHistoryIcons.Resolve(new ModelId("ENCOUNTER", "THEARCHITECT-ARCHITECT_ENCOUNTER"), true),
-                "res://TheArchitect/images/map/architect_boss_outline.png");
+                "res://TheArchitect/images/run_history/architect_boss_outline.png");
         });
 
         test("history icons: unrelated IDs and categories retain native behavior", () =>
@@ -39,13 +39,13 @@ internal static class HistoryIconTests
                 var ancient = new ModelId("EVENT", "THEARCHITECT-THE_UNWRITTEN");
                 var boss = new ModelId("ENCOUNTER", "THEARCHITECT-ARCHITECT_ENCOUNTER");
                 Check(ImageHelper.GetRoomIconPath(MapPointType.Ancient, RoomType.Event, ancient),
-                    "res://TheArchitect/images/map/the_watcher.png");
+                    "res://TheArchitect/images/run_history/the_watcher.png");
                 Check(ImageHelper.GetRoomIconOutlinePath(MapPointType.Ancient, RoomType.Event, ancient),
-                    "res://TheArchitect/images/map/the_watcher_outline.png");
+                    "res://TheArchitect/images/run_history/the_watcher_outline.png");
                 Check(ImageHelper.GetRoomIconPath(MapPointType.Boss, RoomType.Boss, boss),
-                    "res://TheArchitect/images/map/architect_boss.png");
+                    "res://TheArchitect/images/run_history/architect_boss.png");
                 Check(ImageHelper.GetRoomIconOutlinePath(MapPointType.Boss, RoomType.Boss, boss),
-                    "res://TheArchitect/images/map/architect_boss_outline.png");
+                    "res://TheArchitect/images/run_history/architect_boss_outline.png");
                 Check(ImageHelper.GetRoomIconPath(MapPointType.Ancient, RoomType.Event,
                     new ModelId("EVENT", "NEOW")), "res://images/ui/run_history/neow.png");
             }

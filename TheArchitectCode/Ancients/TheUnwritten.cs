@@ -4,6 +4,7 @@ using Godot;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Runs;
 using TheArchitect.TheArchitectCode.Acts;
+using TheArchitect.TheArchitectCode.Lifecycle;
 
 namespace TheArchitect.TheArchitectCode.Ancients;
 
@@ -17,8 +18,8 @@ public sealed class TheUnwritten : CustomAncientModel
     public override Color DialogueColor => new("493455");
     public override string CustomMapIconPath => "res://TheArchitect/images/map/the_watcher.png";
     public override string CustomMapIconOutlinePath => "res://TheArchitect/images/map/the_watcher_outline.png";
-    public override string CustomRunHistoryIconPath => CustomMapIconPath;
-    public override string CustomRunHistoryIconOutlinePath => CustomMapIconOutlinePath;
+    public override string CustomRunHistoryIconPath => ArchitectHistoryIcons.AssetPath("the_watcher", outline: false);
+    public override string CustomRunHistoryIconOutlinePath => ArchitectHistoryIcons.AssetPath("the_watcher", outline: true);
     public override IEnumerable<string> GetAssetPaths(IRunState runState) =>
         ["res://scenes/events/ancient_event_layout.tscn",
             BackgroundTexturePath,

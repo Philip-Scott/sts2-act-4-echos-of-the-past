@@ -171,8 +171,12 @@ terminal snapshot; relics, Gold, potions, and combat-only Glam do not.
 The Watcher uses the supplied full-scene Ancient artwork and an original ink map
 portrait with a topknot, closed eyes, wrapped cowl, and ring staff. Its close crop,
 angular shadows, and carved hair highlights match the map's ink illustrations.
-The map portrait uses transparent paper areas and white ink so native map and run-history tints
+The map portrait uses transparent paper areas and white ink so native map tints
 remain intact. Its separate filled silhouette preserves native hover highlighting.
+Run history and the Blitz top-bar map instead use small painted 85x85 icons in
+the native run-history style, with white `_outline` silhouettes, in
+`TheArchitect/images/run_history/`: the Watcher's masked face with a topknot and
+hairpins, and the Architect's faceted mask, beard, and cloak. They are PNG-only.
 Editable sources and 278x278 PNGs are in `TheArchitect/images/map/the_watcher*`.
 Regenerate both PNGs with Godot 4.5.1:
 `godot --headless --path . --script scripts/render-watcher-map.gd`.

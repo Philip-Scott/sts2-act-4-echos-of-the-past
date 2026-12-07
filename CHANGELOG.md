@@ -2,6 +2,9 @@
 
 ## Unreleased Changes
 
+- Blitz: the Watcher and the Architect now have colorful painted icons on the
+  top-bar map and in run history, matching the game's other bosses and Ancients
+  instead of standing out as white line art.
 - Multiplayer: when a player's game can't validate the Act 4 party, the host
   now shows the real reason instead of a generic timeout after 45 seconds.
 - Multiplayer: the Act 4 sync timeout now names the player or step it is still

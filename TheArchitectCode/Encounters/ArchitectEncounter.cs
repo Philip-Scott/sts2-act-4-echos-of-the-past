@@ -16,8 +16,8 @@ public sealed class ArchitectEncounter : CustomEncounterModel
     public override string CustomBgm => ArchitectMusic.TrackPath;
     public override string BossNodePath => "res://TheArchitect/images/map/architect_boss";
     public override IReadOnlyList<string> Slots => [];
-    public override string? CustomRunHistoryIconPath => BossNodePath + ".png";
-    public override string? CustomRunHistoryIconOutlinePath => BossNodePath + "_outline.png";
+    public override string? CustomRunHistoryIconPath => ArchitectHistoryIcons.AssetPath("architect_boss", outline: false);
+    public override string? CustomRunHistoryIconOutlinePath => ArchitectHistoryIcons.AssetPath("architect_boss", outline: true);
     public override IEnumerable<MonsterModel> AllPossibleMonsters => [ArchitectModels.Boss];
 
     protected override IReadOnlyList<(MonsterModel, string?)> GenerateMonsters() =>

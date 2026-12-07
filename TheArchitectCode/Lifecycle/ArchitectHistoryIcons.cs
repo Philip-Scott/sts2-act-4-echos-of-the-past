@@ -14,8 +14,12 @@ internal static class ArchitectHistoryIcons
             { Category: "ENCOUNTER", Entry: "THEARCHITECT-ARCHITECT_ENCOUNTER" } => "architect_boss",
             _ => null
         };
-        return icon == null ? null : $"res://TheArchitect/images/map/{icon}{(outline ? "_outline" : "")}.png";
+        return icon == null ? null : AssetPath(icon, outline);
     }
+
+    // Small painted icons in the native run-history style, also shown on the Blitz top-bar map.
+    internal static string AssetPath(string icon, bool outline) =>
+        $"res://TheArchitect/images/run_history/{icon}{(outline ? "_outline" : "")}.png";
 }
 
 // Resolve before BaseLib's model lookup and the native beta's filename fallback.

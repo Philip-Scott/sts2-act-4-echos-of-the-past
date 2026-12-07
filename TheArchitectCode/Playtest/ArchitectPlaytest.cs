@@ -116,7 +116,7 @@ public sealed class ArchitectPlaytest : IBootstrapSettings
                 != encounter.CustomRunHistoryIconPath ||
             ImageHelper.GetRoomIconOutlinePath(MegaCrit.Sts2.Core.Map.MapPointType.Boss, RoomType.Boss, encounter.Id)
                 != encounter.CustomRunHistoryIconOutlinePath)
-            throw new InvalidOperationException("Run history must use the custom Architect silhouette.");
+            throw new InvalidOperationException("Run history must use the custom Architect icon.");
         await WaitFor(() => NMapScreen.Instance?.IsOpen == true);
         await Task.Delay(4000);
         await Capture(".map");
