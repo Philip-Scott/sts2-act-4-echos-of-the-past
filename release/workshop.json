@@ -1,6 +1,6 @@
 {
   "title": "Act 4: Echos of the Past",
-  "changeNote": "## 1.6.1 Changes\n\n- Updated for Slay the Spire 2 public-beta v0.114.0, which changed game code the mod relies on.\n- Fixed a crash when starting or continuing a run after several others in the same session: the game's new run preloading could no longer find the mod's Calm and Wrath enchantments.\n",
+  "changeNote": "## 1.7.0 Changes\n\n- Requires Slay the Spire 2 public-beta v0.115.0.\n- Dying in Act 4 now unlocks the next Ascension.\n- Blitz: new painted icons for the Watcher and the Architect.\n- Multiplayer: clearer Act 4 sync errors.\n- Multiplayer: no stale sync error after quitting to the menu.\n- New flavor text for Orange Pearl.\n",
   "dependencies": [
     3737335127
   ]

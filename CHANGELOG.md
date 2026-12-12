@@ -1,18 +1,17 @@
 # Changelog
 
-## Unreleased Changes
+## 1.7.0 Changes
 
-- Blitz: the Watcher and the Architect now have colorful painted icons on the
-  top-bar map and in run history, matching the game's other bosses and Ancients
-  instead of standing out as white line art.
-- Multiplayer: when a player's game can't validate the Act 4 party, the host
-  now shows the real reason instead of a generic timeout after 45 seconds.
-- Multiplayer: the Act 4 sync timeout now names the player or step it is still
-  waiting on, and every sync message is written to the game log.
-- Multiplayer: quitting to the menu while the Act 4 sync is pending no longer
-  shows a stale sync error after reloading.
+- Requires Slay the Spire 2 public-beta v0.115.0.
+- Dying in Act 4 now unlocks the next Ascension.
+- Blitz: new painted icons for the Watcher and the Architect.
+- Multiplayer: clearer Act 4 sync errors.
+- Multiplayer: no stale sync error after quitting to the menu.
+- New flavor text for Orange Pearl.
 
 ## 1.6.1 Changes
+
+Released November 25, 2026 at 11:42 a.m. PST.
 
 - Updated for Slay the Spire 2 public-beta v0.114.0, which changed game code
   the mod relies on.
