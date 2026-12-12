@@ -2,6 +2,8 @@
 
 ## 1.7.0 Changes
 
+Released December 11, 2026 at 9:18 p.m. PST.
+
 - Requires Slay the Spire 2 public-beta v0.115.0.
 - Dying in Act 4 now unlocks the next Ascension.
 - Blitz: new painted icons for the Watcher and the Architect.

@@ -4,7 +4,7 @@
 
 This update from **1.6.1** adds support for Slay the Spire 2 public-beta
 **v0.115.0**. It does not run on v0.114.
-Prepared for release; not yet published.
+Published to Steam Workshop on December 11, 2026.
 
 ## What's new
 

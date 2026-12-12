@@ -1,8 +1,10 @@
 # Publishing 1.7.0 - Act 4: Echos of the Past
 
-## Prepared 1.7.0
+## Published 1.7.0
 
-Not yet published. Requires public-beta **v0.115.0** and BaseLib **3.4.8**;
+Steam accepted the content-only update to item **3799307965** on
+December 11, 2026 at **9:18 p.m. PST**, from preparation checkpoint `40e8195`.
+The live change note matches the submitted note. Requires public-beta **v0.115.0** and BaseLib **3.4.8**;
 it does not run on v0.114. Dying anywhere in Act 4 now keeps the native victory,
 so the next Ascension unlocks. The upload workspace is
 `artifacts/releases/v1.7.0-steam-content-only/`.
