@@ -82,5 +82,5 @@ internal static class InvincibleCounterTests
 
     private static void Hit(Creature owner, PowerModel power, decimal amount) =>
         owner.LoseHpInternal(
-            power.ModifyHpLostAfterOstyLate(owner, amount, ValueProp.Move, null, null));
+            power.ModifyHpLostAfterOstyLate(owner, amount, ValueProp.Move, null, null, DamagePreviewTiming.None));
 }

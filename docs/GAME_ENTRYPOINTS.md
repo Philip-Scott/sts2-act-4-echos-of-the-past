@@ -87,9 +87,9 @@ Paths below are relative to `TheArchitectCode/`. Each row is one `[HarmonyPatch]
 | `CaptureCorruptedPlayerAtEntryPatch` | `RunManager.SetActInternal` | Pre | Freeze solo snapshot or assert multiplayer readiness. **High** ordering before room setup. |
 | `FinishArchitectWithoutRewardsPatch` | `NCombatUi.OnCombatWon` | Pre | Skip normal rewards and defer terminal handling. **High** UI/combat completion order. |
 | `ResumeFinishedArchitectPatch` | `CombatRoom.StartPreFinishedCombat` | Pre | Complete a reloaded finished encounter. **High** reload internals. |
-| `ArchitectOutcomePatch` | `RunManager.OnEnded` | Pre | Record Architect win/loss and successor before setting native victory to true. **High**, progression/save side effects. |
+| `ArchitectOutcomePatch` | `RunManager.OnEnded` | Pre | Record Architect win/loss and successor, then set native victory to true for any non-abandoned Act 4 ending so Ascension still unlocks. **High**, progression/save side effects. |
 | `ModdedModelLookupIdentity` | `ModelDb.Get(Type)` | Transpiler | Resolve each type's registered ID instead of regenerating it; once tiered, the lookup inlines past BaseLib's `GetEntry` prefix, and v0.114 run preloading enumerates every enchantment. **Medium**, requires exactly one `GetId(Type)` call. |
-| `ArchitectVictoryRoomPatch` | `AbstractRoom.IsVictoryRoom` getter | Post | Expose terminal Architect room as victory. **Medium**, native ending predicates. |
+| `ArchitectVictoryRoomPatch` | `AbstractRoom.IsVictoryRoom` getter | Post | Expose terminal Architect room, or the room of any other Act 4 defeat, as victory. **Medium**, native ending predicates. |
 | `ArchitectCharacterEpochPatch` | `ProgressSaveManager.ObtainCharUnlockEpoch` | Pre | Suppress nonexistent Act 4 character epoch. **High**, native progression table assumptions. |
 | `ArchitectGameOverPatch` | `RunState.IsGameOver` getter | Post | Mark finished Architect encounter terminal. **Medium**, native completion predicates. |
 | `ArchitectConsoleCommand.ArchitectEmptyRoomSetPatch` | `RoomSet.FromSave` | Pre | Fill omitted empty collections for this encounter. **Medium/High**, native serialized room schema. Production save fix despite nesting inside console-command class. |

@@ -1,5 +1,6 @@
 using System.IO;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using Godot;
@@ -29,6 +30,13 @@ public static class ArchitectLifecycle
 {
     private static readonly MethodInfo SetActs = AccessTools.PropertySetter(typeof(RunState), nameof(RunState.Acts))
         ?? throw new MissingMethodException("The beta RunState.Acts setter changed.");
+
+    // Rooms where an Act 4 defeat outside the Architect fight ended the run as a native victory.
+    private static readonly ConditionalWeakTable<AbstractRoom, object> DefeatRooms = new();
+
+    internal static void MarkDefeatRoom(AbstractRoom room) => DefeatRooms.AddOrUpdate(room, room);
+
+    internal static bool IsDefeatRoom(AbstractRoom room) => DefeatRooms.TryGetValue(room, out _);
 
     public static bool IsEncounter([NotNullWhen(true)] IRunState? run) =>
         run is { CurrentRoom: CombatRoom { Encounter: ArchitectEncounter or CorruptedPlayerEncounter } };
@@ -204,11 +212,19 @@ internal static class ResumeFinishedArchitectPatch
 [HarmonyPatch(typeof(RunManager), nameof(RunManager.OnEnded))]
 internal static class ArchitectOutcomePatch
 {
+    // Act 3 already completed the base run, so any Act 4 defeat still earns native victory progression.
     private static void Prefix(RunManager __instance, ref bool isVictory)
     {
         var run = __instance.DebugOnlyGetState();
-        if (!ArchitectLifecycle.IsBossEncounter(run) || __instance.IsAbandoned)
+        if (run?.Act is not ArchitectAct || __instance.IsAbandoned)
             return;
+        if (!ArchitectLifecycle.IsBossEncounter(run))
+        {
+            if (!isVictory && run.CurrentRoom is { } room)
+                ArchitectLifecycle.MarkDefeatRoom(room);
+            isVictory = true;
+            return;
+        }
         var state = ArchitectRun.Get(run);
         if (state.Outcome == null)
         {
@@ -242,7 +258,8 @@ internal static class ArchitectVictoryRoomPatch
     private static void Postfix(AbstractRoom __instance, ref bool __result)
     {
         if (__instance is CombatRoom { Encounter: ArchitectEncounter } room &&
-            ArchitectRun.Get(room.CombatState.RunState).Outcome != null)
+            ArchitectRun.Get(room.CombatState.RunState).Outcome != null ||
+            ArchitectLifecycle.IsDefeatRoom(__instance))
             __result = true;
     }
 }

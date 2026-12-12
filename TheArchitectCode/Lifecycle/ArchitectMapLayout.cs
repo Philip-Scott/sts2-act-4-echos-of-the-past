@@ -41,22 +41,35 @@ internal static class ArchitectMapLayout
         };
     }
 
-    private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+    private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions) =>
+        CompactConstants(instructions, OpCodes.Ldarg_1, [-1980f]);
+
+    internal static IEnumerable<CodeInstruction> CompactConstants(IEnumerable<CodeInstruction> instructions,
+        OpCode loadMap, float[] constants)
     {
         var count = 0;
         foreach (var instruction in instructions)
         {
             yield return instruction;
             if (instruction.opcode != OpCodes.Ldc_R4 || instruction.operand is not float value ||
-                (value != 2325f && value != -1980f && value != 1280f && value != 720f && value != 800f))
+                !constants.Contains(value))
                 continue;
-            yield return new CodeInstruction(OpCodes.Ldarg_1);
+            yield return new CodeInstruction(loadMap);
             yield return CodeInstruction.Call(typeof(ArchitectMapLayout), nameof(CompactExtent));
             count++;
         }
-        if (count != 5)
-            throw new InvalidOperationException("The beta map layout changed; expected five map layout constants.");
+        if (count != constants.Length)
+            throw new InvalidOperationException(
+                $"The map layout changed; expected {constants.Length} map layout constants but found {count}.");
     }
+}
+
+// Since v0.115.0 the grid spacing and starting point are computed in the static LayOutPoints(map, ...).
+[HarmonyPatch(typeof(NMapScreen), "LayOutPoints")]
+internal static class ArchitectMapPointLayout
+{
+    private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions) =>
+        ArchitectMapLayout.CompactConstants(instructions, OpCodes.Ldarg_0, [2325f, 1280f, 720f, 800f]);
 }
 
 [HarmonyPatch(typeof(NMapScreen), "UpdateScrollPosition")]

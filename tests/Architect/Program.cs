@@ -39,7 +39,7 @@ void Check(bool condition, string message = "Assertion failed")
 }
 
 decimal Capped(ArchitectInvinciblePower power, Creature owner, decimal amount, ValueProp props = ValueProp.Move) =>
-    power.ModifyHpLostAfterOstyLate(owner, amount, props, null, null);
+    power.ModifyHpLostAfterOstyLate(owner, amount, props, null, null, DamagePreviewTiming.None);
 
 void Hit(ArchitectInvinciblePower power, Creature owner, decimal amount, ValueProp props = ValueProp.Move) =>
     owner.LoseHpInternal(Capped(power, owner, amount, props));

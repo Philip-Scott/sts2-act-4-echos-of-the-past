@@ -357,7 +357,8 @@ internal static class HandheldMirrorTests
             }),
             ["cards"] = new("cards", new Dictionary<string, string>
             {
-                ["CORRUPTION.title"] = "Corruption", ["APOTHEOSIS.title"] = "Apotheosis"
+                ["CORRUPTION.title"] = "Corruption", ["APOTHEOSIS.title"] = "Apotheosis",
+                ["CORRUPTION.description"] = "Skills cost 0.", ["APOTHEOSIS.description"] = "Upgrade all cards."
             }),
             ["card_keywords"] = new("card_keywords", new Dictionary<string, string>
             {

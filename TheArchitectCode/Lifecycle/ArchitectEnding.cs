@@ -51,11 +51,16 @@ internal static class ArchitectEnding
         var progress = SaveManager.Instance.Progress;
         Presentations.GetValue(run, _ => new Presentation
         {
-            Wins = progress.Wins,
+            Wins = progress.GetTotalNumberOfWins(),
             CharacterWins = run.Players.Select(player => player.Character.Id).Distinct()
-                .ToDictionary(id => id, id => progress.GetStatsForCharacter(id)?.TotalWins ?? 0)
+                .ToDictionary(id => id, id => TotalWins(progress.GetStatsForCharacter(id)))
         });
     }
+
+    private static int TotalWins(CharacterStats? stats) => stats == null ? 0 :
+        stats.StandardStats.TotalWins + stats.StandardStatsMultiplayer.TotalWins +
+        stats.BlitzStats.TotalWins + stats.BlitzStatsMultiplayer.TotalWins +
+        stats.DreadStats.TotalWins + stats.DreadStatsMultiplayer.TotalWins;
 
     internal static void ShowGameOverScreen(NRun scene, PostRunProgressUpdateResult result)
     {

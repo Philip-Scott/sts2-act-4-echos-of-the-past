@@ -23,9 +23,11 @@ In multiplayer, repeat visits fight the **entire last saved party** for the same
 group membership, even with a different host next time. All Corrupted Players enter the Elite together.
 Defeating every member ends that combat, grants normal Elite rewards, and returns
 the party to the map. The Architect starts a separate boss combat.
-If the player, or the entire co-op party, dies in the Elite fight, the normal
-game-over screen opens. No corruption ending plays and no player decks are
-captured; the previous saved opponents and their backups remain unchanged.
+If the player, or the entire co-op party, dies in the Elite fight, the native
+victory screen opens. Act 4 is a bonus challenge after the Act 3 win, so any
+Act 4 defeat still counts as a base-game victory and unlocks the next Ascension.
+No corruption ending plays and no player decks are captured; the previous saved
+opponents and their backups remain unchanged.
 **The Heart OST but it's Metal** by RYS plays during both fights.
 Each new Architect fight starts at 0:00, then loops from 2:54.75 back to 0:18.01 without
 replaying the intro. The packaged OGG ends at 2:54.75 and Godot loops inside the
@@ -90,7 +92,7 @@ native Elite rewards, both music loops, the Elite's non-repeating ending, return
 combat. It needs no saved-opponent input. Map tests also cover First Visits,
 save/reload, legacy-map upgrades, and removing the Elite after an opponent reset.
 The scenario also checks solo and simulated two-to-four-player Elite defeats,
-including a single party member dying before the rest, normal game over, and
+including a single party member dying before the rest, the native victory, and
 unchanged snapshot files. The solo defeat enables saving; the party fixtures
 exercise native combat locally without networking.
 

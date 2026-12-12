@@ -23,10 +23,11 @@ internal static class NativeTurnPhases
             await actor.StartTurn();
     }
 
-    internal static async Task BeforeSideTurnEnd(ICombatState combatState, CombatSide side, IEnumerable<Creature> participants)
+    internal static async Task BeforeSideTurnEnd(ICombatState combatState, CombatSide side, IEnumerable<Creature> participants,
+        Action? beforeWaitingForChoices = null)
     {
         var acting = participants.ToArray();
-        await Hook.BeforeSideTurnEnd(combatState, side, acting);
+        await Hook.BeforeSideTurnEnd(combatState, side, acting, beforeWaitingForChoices);
         if (side == CombatSide.Enemy)
             foreach (var actor in NativeCorruptedPlayer.In(combatState).Where(actor => acting.Contains(actor.Body)))
                 await actor.FinishHand();

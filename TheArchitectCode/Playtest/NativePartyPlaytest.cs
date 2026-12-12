@@ -56,7 +56,7 @@ internal static class NativePartyPlaytest
                 await Exercise(game, count, 0, false, false, eliteDefeatOnly: true);
             await Exercise(game, 1, 0, false, false, encountersOnly: true);
             await Exercise(game, 2, 0, false, false, encountersOnly: true);
-            MainFile.Logger.Info("ARCHITECT ENCOUNTERS PASSED: solo/party Elite defeats preserve snapshots and show normal game over; Elite map node, native rewards, map return, fresh boss combat.");
+            MainFile.Logger.Info("ARCHITECT ENCOUNTERS PASSED: solo/party Elite defeats preserve snapshots and keep the native victory; Elite map node, native rewards, map return, fresh boss combat.");
             game.GetTree().Quit();
             return;
         }
@@ -617,16 +617,17 @@ internal static class NativePartyPlaytest
         await ArchitectPlaytest.WaitFor(() => NOverlayStack.Instance?.Peek() is NGameOverScreen screen &&
             screen.GetNode<NGameOverContinueButton>("%ContinueButton").IsEnabled);
         ArchitectMusicPlaytest.AssertStopped(music);
-        Require(run.IsGameOver && run.CurrentRoom?.IsVictoryRoom == false &&
+        Require(run.IsGameOver && run.CurrentRoom?.IsVictoryRoom == true &&
             state.Outcome == null && state.SnapshotRevision == null && !ArchitectEnding.IsActive(run),
-            "Elite defeat uses native game over without an Architect outcome or corruption ending");
+            "Elite defeat uses the native victory screen without an Architect outcome or corruption ending");
         if (RunManager.Instance.ShouldSave)
-            Require(RunManager.Instance.History is { Win: false }, "Elite defeat is recorded as a loss");
+            Require(RunManager.Instance.History is { Win: true },
+                "Elite defeat keeps the Act 3 victory, so Ascension still unlocks");
         Require(before.Keys.Order().SequenceEqual(Directory.GetFiles(directory, "*", SearchOption.AllDirectories).Order()) &&
             before.All(file => File.ReadAllBytes(file.Key).SequenceEqual(file.Value)),
             "Elite defeat preserves every solo/party snapshot and backup byte-for-byte");
         await NativeDemoPlaytest.Capture($"elite-defeat-{run.Players.Count}");
-        MainFile.Logger.Info($"ELITE DEFEAT PASSED: {run.Players.Count} players; normal game over; no capture or lineage changes.");
+        MainFile.Logger.Info($"ELITE DEFEAT PASSED: {run.Players.Count} players; native victory; no capture or lineage changes.");
     }
 
     private static async Task Ready(Player[] players, int turn)

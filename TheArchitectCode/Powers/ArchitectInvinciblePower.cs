@@ -33,7 +33,7 @@ public sealed class ArchitectInvinciblePower : CustomPowerModel
     }
 
     public override decimal ModifyHpLostAfterOstyLate(Creature target, decimal amount, ValueProp props,
-        Creature? dealer, CardModel? cardSource) => target == Owner ? Math.Min(amount, DisplayAmount) : amount;
+        Creature? dealer, CardModel? cardSource, DamagePreviewTiming timing) => target == Owner ? Math.Min(amount, DisplayAmount) : amount;
 
     public override Task AfterApplied(Creature? applier, CardModel? cardSource)
     {
