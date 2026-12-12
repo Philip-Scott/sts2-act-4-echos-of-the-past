@@ -295,6 +295,7 @@ def sandbox_command(game, run, xvfb, render_threads=4, shared_display=None, rend
         environment.update(DISPLAY=shared_display, XAUTHORITY=str(run / "Xauthority"))
     else:
         environment.update(LIBGL_ALWAYS_SOFTWARE="1", LP_NUM_THREADS=str(render_threads))
+    environment.update({k: v for k, v in os.environ.items() if k.startswith("DOTNET_")})
     for key, value in environment.items():
         command += ["--setenv", key, value]
     return command + ["--chdir", str(run), tool("python3"), str(Path(__file__).resolve()),

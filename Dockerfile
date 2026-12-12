@@ -7,8 +7,8 @@
 # 0Harmony.dll); those ship with the game and cannot be redistributed. Mount a folder
 # containing them into the container and point STS2_DATA_DIR at it, e.g.
 #
-#   docker build -t sts2-the-architect-build .
-#   docker run --rm \
+#   podman build -t sts2-the-architect-build .
+#   podman run --rm \
 #       -v "$PWD":/mod \
 #       -v "$HOME/.local/share/Steam/steamapps/common/Slay the Spire 2":/sts2:ro \
 #       -e STS2_PATH=/sts2 \

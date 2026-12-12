@@ -87,7 +87,7 @@ or character data missing from the saved build may need compatibility work.
 
 - .NET SDK 9.0 or newer. The mod targets `net9.0`.
 - Slay the Spire 2 installed through Steam, or a copy of `sts2.dll` and `0Harmony.dll`.
-- Docker, if you build in the provided container instead of installing the SDK locally.
+- Podman, if you build in the provided container instead of installing the SDK locally.
 - MegaDot / Godot 4.5.1 mono, required only for a full Godot export when publishing.
   The game will not load a `.pck` exported with a newer Godot version.
 
@@ -151,32 +151,32 @@ the target, edits a native save template, and launches at The Watcher.
 It also supports independent player/opponent counts in the existing unsaved
 fake-multiplayer mode. See [the playtest guide](docs/ACT4_PLAYTESTS.md).
 
-### Building in Docker
+### Building with Podman
 
 `Dockerfile` describes a build environment with the .NET SDK, Godot 4.5.1 mono and the native
 libraries Godot needs. It does not contain the game assemblies.
 The build mounts the game installation read-only:
 
 ```
-scripts/docker-build.sh
+DOCKER=podman scripts/docker-build.sh
 ```
 
 The helper builds the image, mounts the repository and the game, and writes the
 mod to `artifacts/mods`. Set `STS2_PATH` to override the game location or
 `OUTPUT_DIR` to change the output directory. The helper forwards extra arguments
-to `scripts/build.sh`, for example `scripts/docker-build.sh --configuration Release`.
+to `scripts/build.sh`, for example `DOCKER=podman scripts/docker-build.sh --configuration Release`.
 
 ## Continuous integration
 
 `.github/workflows/build.yml` runs on every push and pull request. It validates the mod manifest
 with `scripts/validate_manifest.py`, builds the mod, uploads the result as a
-workflow artifact, and builds the Docker image.
+workflow artifact, and builds the container image.
 
 The repository cannot redistribute `sts2.dll` and `0Harmony.dll`.
 Set the repository secret `STS2_ASSEMBLIES_URL` to the URL of a ZIP archive
 containing those assemblies or API stubs with the same public types and members.
 Without the secret, the workflow skips compilation and logs a warning.
-It still validates the manifest and builds the Docker image.
+It still validates the manifest and builds the container image.
 
 ## Layout
 
