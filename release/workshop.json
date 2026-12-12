@@ -1,6 +1,6 @@
 {
   "title": "Act 4: Echos of the Past",
-  "changeNote": "## 1.7.0 Changes\n\n- Requires Slay the Spire 2 public-beta v0.115.0.\n- Dying in Act 4 now unlocks the next Ascension.\n- Blitz: new painted icons for the Watcher and the Architect.\n- Multiplayer: clearer Act 4 sync errors.\n- Multiplayer: no stale sync error after quitting to the menu.\n- New flavor text for Orange Pearl.\n",
+  "changeNote": "## 1.7.1 Changes\n\n- Corrupted Players now come from the game's run history, which Steam Cloud syncs, instead of separate mod files. Opponents follow you to another computer.\n- Co-op: a host who continues a run on a different computer no longer blocks the whole party at Act 4. Parties are matched by Steam account.\n- Dread and Daily runs now keep their own Corrupted Players, separate from Standard.\n- Cards from a missing mod become Deprecated Cards the Corrupted Player can still play. A missing character makes the visit a First Visit.\n- The \"View Corrupted Deck\" reset (10 right clicks) now sets the opponent aside without deleting anything.\n",
   "dependencies": [
     3737335127
   ]

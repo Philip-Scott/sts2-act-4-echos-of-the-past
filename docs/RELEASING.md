@@ -1,4 +1,11 @@
-# Publishing 1.7.0 - Act 4: Echos of the Past
+# Publishing 1.7.1 - Act 4: Echos of the Past
+
+## Prepared 1.7.1
+
+Not yet published. Requires public-beta **v0.115.0** and BaseLib **3.4.8**.
+Corrupted Players come from the game's Run History instead of mod files, fixing
+co-op hosts who continue on another computer. The upload workspace is
+`artifacts/releases/v1.7.1-steam-content-only/`.
 
 ## Published 1.7.0
 

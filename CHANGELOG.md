@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.7.1 Changes
 
 - Corrupted Players now come from the game's run history, which Steam Cloud
   syncs, instead of separate mod files. Opponents follow you to another

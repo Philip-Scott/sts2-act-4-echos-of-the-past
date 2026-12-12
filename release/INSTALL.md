@@ -1,7 +1,7 @@
-# Act 4: Echos of the Past 1.7.0
+# Act 4: Echos of the Past 1.7.1
 
 Previously named The Architect. This is the same mod and Workshop item:
-the internal ID, `TheArchitect` installation folder and saved lineages are unchanged.
+the internal ID and `TheArchitect` installation folder are unchanged.
 
 ## Requirements
 
@@ -24,7 +24,7 @@ Do not also keep a manually installed copy of either mod.
 
 ## Manual installation (GitHub release)
 
-1. Close the game. Back up your modded saves and the profile's `TheArchitect` folder.
+1. Close the game. Back up your modded saves.
 2. Open the game installation using Steam's **Manage > Browse local files**.
 3. Extract the release ZIP's `TheArchitect` folder into the game's `mods` directory.
 4. Install matching [BaseLib release files](https://github.com/Alchyr/BaseLib-StS2/releases)
@@ -65,9 +65,11 @@ multiplier. Each Corrupted Player also carries a buff for its character, and
 from Ascension 9 gains 1 extra energy each turn. The Architect starts a fresh
 combat after the Elite.
 
-Saved decks can be viewed from character select. Corrupted Player lineages are
-local to the modded profile and are **not synchronized by Steam Cloud**.
-Keep the same character and content mods enabled for later visits.
+Saved decks can be viewed from character select. Corrupted Players come from the
+game's own run history, which Steam Cloud syncs (newest 100 runs), so they follow
+you to another computer. Standard, Dread, Blitz and Daily runs keep separate
+opponents. If a saved character's mod is missing the visit is a First Visit;
+cards from a missing mod become Deprecated Cards.
 Multiplayer Continue also previews the full saved party before other players
 rejoin. Before Act 4 it reads the original host's current party history; once
 opponents are selected it shows the frozen decks saved with the run.
@@ -78,11 +80,11 @@ Corrupted Players execute installed modded card/modifier effects and native co-o
 cards. Human-only mod interfaces and mechanics requiring uncaptured relics or
 custom state may need specific compatibility work. Unrecognized saved extension
 formats remain visibly Unsupported and unplayed. Not every combination is audited.
-Missing saved content can block entry rather than silently discard cards.
-To remove a broken saved opponent, right-click its "View Corrupted Deck" button
+To set aside a saved opponent, right-click its "View Corrupted Deck" button
 10 times in a row. Exhaust effects start on click four, and click ten burns the
-button and clears that opponent and its backups. This affects only the active
-solo profile or the exact co-op party. Co-op resets are host-only; unready first.
+button; the next Act 4 is a First Visit until another run fights the Architect.
+Nothing is deleted. This affects only the active solo profile or the exact co-op
+party in that mode, and is remembered on that computer only. Co-op resets are host-only; unready first.
 On a Continue screen, it also clears the opponent frozen inside the ongoing
 run without deleting the run or the players' decks. The fight then goes directly
 to the Architect. A co-op Continue reset closes the lobby; reopen it and have
@@ -95,7 +97,7 @@ as in the supported beta game.
 If a Workshop auto-update changes compatibility, use matching manual releases for
 the whole party, removing duplicate Workshop installations first.
 To uninstall, finish or abandon any Architect run, close the game, then unsubscribe
-or remove only `mods/TheArchitect`. Preserve the profile's lineage folder.
+or remove only `mods/TheArchitect`.
 
 Report issues at https://github.com/Philip-Scott/slay-the-spire-the-architect/issues
 with game/mod/BaseLib versions, solo or co-op, reproduction steps, and relevant logs.

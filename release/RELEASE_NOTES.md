@@ -1,24 +1,24 @@
-# Act 4: Echos of the Past 1.7.0
+# Act 4: Echos of the Past 1.7.1
 
 **Your past is the final boss.**
 
-This update from **1.6.1** adds support for Slay the Spire 2 public-beta
-**v0.115.0**. It does not run on v0.114.
-Published to Steam Workshop on December 11, 2026.
+This update from **1.7.0** moves Corrupted Players onto the game's own run
+history, so they follow you through Steam Cloud and co-op hosts can continue
+a run from any computer. Not yet published.
 
 ## What's new
 
-- Requires Slay the Spire 2 public-beta v0.115.0.
-- Dying in Act 4 now unlocks the next Ascension.
-- Blitz: new painted icons for the Watcher and the Architect.
-- Multiplayer: clearer Act 4 sync errors.
-- Multiplayer: no stale sync error after quitting to the menu.
-- New flavor text for Orange Pearl.
+- Corrupted Players now come from the game's run history, which Steam Cloud syncs, instead of separate mod files. Opponents follow you to another computer.
+- Co-op: a host who continues a run on a different computer no longer blocks the whole party at Act 4. Parties are matched by Steam account.
+- Dread and Daily runs now keep their own Corrupted Players, separate from Standard.
+- Cards from a missing mod become Deprecated Cards the Corrupted Player can still play. A missing character makes the visit a First Visit.
+- The "View Corrupted Deck" reset (10 right clicks) now sets the opponent aside without deleting anything.
 
 The internal ID, runtime filenames and installation folder remain `TheArchitect`.
 Update the existing installation; do not install this as a second mod.
-Keep your saved opponent lineages. Back up ongoing runs before updating, and use
-matching versions across the entire party.
+Your previous opponents carry over from your run history. Ongoing runs continue;
+saves from 1.7.0 are upgraded when loaded. Use matching versions across the
+entire party.
 
 ## Compatibility and limitations
 
@@ -27,19 +27,14 @@ All co-op participants need matching versions. Disable other fourth-act mods.
 BaseLib must be installed separately.
 Downfall **0.1.16** remains optional; it is neither required nor bundled.
 
-**Known limitations:** mod mechanics requiring human-only UI, relics or uncaptured
-custom state may still need compatibility work. Unrecognized saved extension
-formats remain visibly **Unsupported** and unplayed; missing saved models block
-entry rather than silently dropping cards. Unverified Downfall versions/API
-layouts are explicitly Unsupported. Not all vanilla or modded combinations are
-audited. Lineages are local, not Steam Cloud data. Changing hosts during an ongoing run is unsupported.
-Avoid force-closing during the result transition; full crash-transaction recovery
-is still tracked in issue #12.
-The binding-circle animation has not been performance-benchmarked on
-lower-end hardware. The v0.115.0 update was verified by automated tests and
-isolated single-player and simulated-party playtests; real networked co-op was
-not tested.
+**Known limitations:** Steam Cloud keeps the newest 100 runs, so an opponent
+older than that is unavailable on a new computer. Successor Resets are local to
+the computer. Mod mechanics requiring human-only UI, relics or uncaptured custom
+state may still need compatibility work. Changing hosts during an ongoing run is
+unsupported. Avoid force-closing during the result transition; full
+crash-transaction recovery is still tracked in issue #12. Verified by automated
+tests and a real networked co-op run.
 
-Use `TheArchitect-v1.7.0.zip` for manual installation, not GitHub's source archives.
+Use `TheArchitect-v1.7.1.zip` for manual installation, not GitHub's source archives.
 Extract its `TheArchitect` folder into the game's `mods` folder with the game
 closed. See `INSTALL.md` for details and `SHA256SUMS` for file hashes.
