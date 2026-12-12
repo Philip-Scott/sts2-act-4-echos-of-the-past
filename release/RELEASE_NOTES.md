@@ -4,7 +4,8 @@
 
 This update from **1.7.0** moves Corrupted Players onto the game's own run
 history, so they follow you through Steam Cloud and co-op hosts can continue
-a run from any computer. Not yet published.
+a run from any computer.
+Published to Steam Workshop on December 12, 2026.
 
 ## What's new
 

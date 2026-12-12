@@ -2,6 +2,8 @@
 
 ## 1.7.1 Changes
 
+Released December 12, 2026 at 12:15 a.m. PST.
+
 - Corrupted Players now come from the game's run history, which Steam Cloud
   syncs, instead of separate mod files. Opponents follow you to another
   computer, and a co-op host who continues a run on a different computer no
