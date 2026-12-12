@@ -289,7 +289,7 @@ internal static class NativePartyPlaytest
             Require(enemies[index].MaxHp == expected, $"{count}: native multiplayer cannot add HP scaling");
             var counterpart = players[count - index - 1];
             Require(((CorruptedPlayer)enemies[index].Monster!).FormationIndex == count - index - 1,
-                $"{count}: reversed lineage retains host-first formation");
+                $"{count}: reversed lineage mirrors the local-first formation");
             Require(enemies[index].Monster!.Title.GetFormattedText() ==
                 $"Corrupted {PlatformUtil.GetPlayerName(manager.NetService.Platform, counterpart.NetId)}",
                 $"{count}: member {index} is named for its matched human, not its saved character");

@@ -1,4 +1,5 @@
 using BaseLib.Abstracts;
+using MegaCrit.Sts2.Core.Context;
 using MegaCrit.Sts2.Core.Entities.Ascension;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Rooms;
@@ -48,7 +49,9 @@ public sealed class CorruptedPlayerEncounter : CustomEncounterModel
             NativeCorruptedPlayerPreflight.Show(error);
             throw new NotSupportedException(error);
         }
-        var formation = run.Players.OrderBy(player => player.NetId != state.StartingHostNetId).ToArray();
+        // Mirror the native player formation on this client: the local player first, then run order.
+        // FormationIndex only places bodies on screen, so peers may differ safely.
+        var formation = run.Players.OrderBy(player => !LocalContext.IsMe(player)).ToArray();
         var monsters = new List<(MonsterModel, string?)>();
         for (var index = 0; index < snapshots.Count; index++)
         {
