@@ -45,8 +45,8 @@ internal static class CorruptedDeckReset
         }
         var strings = ExtendedSaveHandlers<IRunState, SerializableRun>.ExtendedData[save].DictForType<string>();
         strings.TryGetValue(ContinueRunPreviewSelection.SaveKey, out var json);
-        var selection = CorruptedDeckResetSelection.Create(json, save.Players.Select(player => player.NetId).ToArray(),
-            host, host == null ? null : CorruptedPlayerStore.GetProfileUuid());
+        var players = save.Players.Select(player => player.NetId).ToArray();
+        var selection = CorruptedDeckResetSelection.Create(json, players, host);
         var corrected = JsonSerializer.Deserialize(
             JsonSerializer.Serialize(save, JsonSerializationUtility.GetTypeInfo<SerializableRun>()),
             JsonSerializationUtility.GetTypeInfo<SerializableRun>()) ??
@@ -87,11 +87,6 @@ internal static class CorruptedDeckReset
             !ExtendedSaveHandlers<IRunState, SerializableRun>.ExtendedData[written.SaveData].DictForType<string>()
                 .TryGetValue(ContinueRunPreviewSelection.SaveKey, out var savedJson) || savedJson != selection.Json)
             throw new IOException("The corrected opponent could not be verified in the saved run.");
-        var history = CorruptedPlayerStore.HistoryFor(save.GameMode);
-        if (selection.Party is { } party)
-            CorruptedPartyStore.Delete(CorruptedPlayerStore.HistoryDirectory(history), party.HostProfileUuid,
-                party.Participants.Select(player => player.ProfileUuid).ToArray());
-        else
-            CorruptedPlayerStore.Delete(history);
+        RunHistorySource.Reset(save.GameMode, players);
     }
 }

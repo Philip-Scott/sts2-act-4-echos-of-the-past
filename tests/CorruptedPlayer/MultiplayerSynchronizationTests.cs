@@ -16,7 +16,7 @@ internal static class MultiplayerSynchronizationTests
             {
                 var network = new Network(count);
                 network.Start();
-                Check(network.Peers.Values.All(peer => peer.State.Origin != null && !peer.State.Entered));
+                Check(network.Peers.Values.All(peer => peer.State.StartingHostNetId == 10 && !peer.State.Entered));
                 network.HeldAcknowledgements.Add(network.PlayerIds[^1]);
                 var tasks = network.Peers.Values.Select(peer => peer.Sync.EnsureEntry()).ToArray();
                 network.Pump();
@@ -26,7 +26,9 @@ internal static class MultiplayerSynchronizationTests
                 Check(tasks.All(task => task.IsCompletedSuccessfully));
                 Check(network.Peers.Values.All(peer => peer.State.EncounterSnapshots.Count == count));
                 Check(network.Peers.Values.Select(peer => peer.State.EntryParty!.Digest).Distinct().Count() == 1);
-                Check(network.Peers.Values.All(peer => peer.State.EncounterRevision == 1));
+                Check(network.Peers.Values.All(peer => peer.State.EncounterSourceKey == 1700000000));
+                // Fresh peers start with their own run ids and adopt the host's.
+                Check(network.Peers.Values.Select(peer => peer.State.Id).Distinct().Count() == 1);
             });
         }
         test("client content rejection blocks every peer without local First Visit fallback", () =>
@@ -97,7 +99,7 @@ internal static class MultiplayerSynchronizationTests
             original.Pump();
             var restored = new Network(2) { RejectLineageRead = true };
             foreach (var id in original.PlayerIds)
-                restored.Replace(id, JsonSerializer.Deserialize<ArchitectRun>(JsonSerializer.Serialize(original.Peers[id].State))!);
+                restored.Replace(id, ArchitectRun.Deserialize(JsonSerializer.Serialize(original.Peers[id].State)));
             restored.Start();
             var tasks = restored.Peers.Values.Select(peer => peer.Sync.EnsureEntry()).ToArray();
             restored.Pump();
@@ -112,7 +114,7 @@ internal static class MultiplayerSynchronizationTests
             foreach (var peer in network.Peers.Values) _ = peer.Sync.EnsureEntry();
             network.Pump();
             var frozenDigest = network.Peers[10].State.EntryParty!.Digest;
-            var save = JsonSerializer.Deserialize<ArchitectRun>(JsonSerializer.Serialize(network.Peers[20].State))!;
+            var save = ArchitectRun.Deserialize(JsonSerializer.Serialize(network.Peers[20].State));
             network.Replace(20, save);
             network.Peers[20].Sync.Start();
             var ready = network.Peers[20].Sync.EnsureEntry();
@@ -131,23 +133,32 @@ internal static class MultiplayerSynchronizationTests
             Check(original.Peers.Values.All(peer => !peer.State.Entered && peer.State.PendingParty != null));
             var restored = new Network(2) { RejectLineageRead = true };
             foreach (var id in original.PlayerIds)
-                restored.Replace(id, JsonSerializer.Deserialize<ArchitectRun>(JsonSerializer.Serialize(original.Peers[id].State))!);
+                restored.Replace(id, ArchitectRun.Deserialize(JsonSerializer.Serialize(original.Peers[id].State)));
             restored.Start();
             var tasks = restored.Peers.Values.Select(peer => peer.Sync.EnsureEntry()).ToArray();
             restored.Pump();
             Check(tasks.All(task => task.IsCompletedSuccessfully));
             Check(restored.LineageReads == 0 && restored.Peers.Values.All(peer => peer.State.EntryParty!.Digest == digest));
         });
-        test("original host and participant profile identities cannot change after native saves", () =>
+        test("a host resuming on another PC enters with the saved participants and no identity exchange", () =>
+        {
+            var original = new Network(2);
+            original.Start();
+            var restored = new Network(2);
+            foreach (var id in original.PlayerIds)
+                restored.Replace(id, ArchitectRun.Deserialize(JsonSerializer.Serialize(original.Peers[id].State)));
+            restored.Start();
+            var tasks = restored.Peers.Values.Select(peer => peer.Sync.EnsureEntry()).ToArray();
+            restored.Pump();
+            Check(tasks.All(task => task.IsCompletedSuccessfully));
+            Check(restored.Peers.Values.All(peer => peer.Errors.Count == 0 && peer.State.EncounterSnapshots.Count == 2));
+            Check(restored.LineageReads == 1 && restored.ClientLineageReads == 0);
+        });
+        test("the starting host cannot change after native saves", () =>
         {
             var network = new Network(2);
             network.Start();
-            var save = JsonSerializer.Deserialize<ArchitectRun>(JsonSerializer.Serialize(network.Peers[20].State))!;
-            network.Replace(20, save, profile: Guid.NewGuid());
-            network.Peers[20].Sync.Start();
-            network.Pump();
-            Check(network.Peers.Values.All(peer => !peer.Sync.IsReady && peer.Errors.Count > 0));
-            Check(network.LineageReads == 0);
+            var save = ArchitectRun.Deserialize(JsonSerializer.Serialize(network.Peers[20].State));
             var migrated = new Network(2);
             migrated.Replace(20, save, host: 20);
             migrated.Peers[20].Sync.Start();
@@ -205,37 +216,30 @@ internal static class MultiplayerSynchronizationTests
         internal readonly HashSet<ulong> HeldAcknowledgements = [];
         private readonly Queue<(ulong Sender, ulong Target, ArchitectPartyPacket Message)> messages = [];
         private readonly List<(ulong Sender, ulong Target, ArchitectPartyPacket Message)> held = [];
-        internal CorruptedPartyEnvelope? Lineage;
+        internal CorruptedPartySource? Lineage;
         internal int LineageReads, ClientLineageReads, LargestPacket, PrepareChunks;
         internal ulong? RejectContentFor, CrashContentFor;
         internal bool Current = true;
         private readonly TimeSpan? timeout;
         internal bool RejectLineageRead;
 
-        private static Guid Profile(ulong id) => Guid.Parse($"{id:x8}-0000-0000-0000-000000000000");
-
         internal Network(int count, TimeSpan? timeout = null)
         {
             this.timeout = timeout;
             PlayerIds = Enumerable.Range(1, count).Select(index => (ulong)index * 10).ToArray();
             var card = JsonSerializer.Deserialize<JsonElement>("""{"id":"CARD.STRIKE_IRONCLAD"}""");
-            var members = PlayerIds.Select(id => new CorruptedPartyMember(Profile(id),
+            var members = PlayerIds.Select(id => new CorruptedPartyMember(id,
                 new("CHARACTER.IRONCLAD", (int)(80 + id), [card],
                     CorruptedPlayerSnapshot.Hash("CHARACTER.IRONCLAD", (int)(80 + id), [card])))).ToArray();
-            Lineage = new CorruptedPartyEnvelope
-            {
-                HostProfileUuid = Profile(10), GroupKey = SuccessorGroup.Key(PlayerIds.Select(Profile)),
-                Revision = 1, TerminalRunId = "prior", Outcome = "ArchitectWin", Members = members
-            };
+            Lineage = new CorruptedPartySource { SourceStartTime = 1700000000, Members = members };
             foreach (var id in PlayerIds) Replace(id, new ArchitectRun());
         }
 
-        internal void Replace(ulong id, ArchitectRun state, Guid? profile = null, ulong host = 10)
+        internal void Replace(ulong id, ArchitectRun state, ulong host = 10)
         {
             var errors = new List<string>();
-            var environment = new PartySyncEnvironment(state, PlayerIds, id, host, 123, state.Entered,
-                () => profile ?? Profile(id),
-                (_, _) =>
+            var environment = new PartySyncEnvironment(state, PlayerIds, id, host, 123,
+                players =>
                 {
                     if (id != 10)
                     {

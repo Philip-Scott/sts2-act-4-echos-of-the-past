@@ -31,7 +31,7 @@ internal static class NativeFoolPlaytest
         var cards = character.StartingDeck.Select(card => JsonSerializer.SerializeToElement(
             card.ToMutable().ToSerializable(), JsonSerializationUtility.GetTypeInfo<SerializableCard>())).ToArray();
         var id = character.Id.ToString();
-        CorruptedPlayerStore.Commit("fool-probe", "Probe", new CorruptedPlayerSnapshot(id, character.StartingHp, cards,
+        PlaytestSuccessor.Seed(new CorruptedPlayerSnapshot(id, character.StartingHp, cards,
             CorruptedPlayerSnapshot.Hash(id, character.StartingHp, cards)));
     }
 

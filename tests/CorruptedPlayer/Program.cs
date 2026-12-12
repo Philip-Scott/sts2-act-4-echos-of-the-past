@@ -8,6 +8,7 @@ var planner = new CorruptedPlayerPlanner(registry);
 var inputs = new PlannerInputs { Opponents = [new(0)] };
 
 MultiplayerPersistenceTests.Run(Test);
+SuccessorSourceTests.Run(Test);
 MultiplayerSynchronizationTests.Run(Test);
 LobbyPreviewTests.Run(Test);
 ContinueRunPreviewTests.Run(Test);

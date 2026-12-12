@@ -6,7 +6,7 @@ using TheArchitect.TheArchitectCode.Persistence;
 
 namespace TheArchitect.TheArchitectCode.Multiplayer;
 
-public enum LobbyPreviewMessageKind { RefreshRequest, IdentityRequest, Identity, Snapshot, Failure }
+public enum LobbyPreviewMessageKind { RefreshRequest, Announce, Snapshot, Failure }
 
 public sealed record LobbyPreviewPacket
 {
@@ -23,22 +23,20 @@ public sealed record LobbyPreviewPacket
 internal sealed record LobbyPreviewEnvironment(
     ulong LocalNetId,
     ulong HostNetId,
-    Func<Guid> GetProfileUuid,
-    Func<Guid, Guid[], CorruptedPartyEnvelope?> LoadLineage,
+    Func<ulong[], CorruptedPartySource?> LoadLineage,
     Action<LobbyPreviewPacket, ulong?> Send,
     Action Changed);
 
+// The host previews the Corrupted Party it would select from its own Run History for the current members.
 internal sealed class LobbyPreviewSynchronizer(LobbyPreviewEnvironment environment)
 {
     internal const double TimeoutSeconds = 30;
     private readonly string hostInstance = Guid.NewGuid().ToString("N");
     private readonly Dictionary<ulong, string> requests = [];
     private readonly HashSet<(ulong Member, string Request)> retiredRequests = [];
-    private readonly Dictionary<ulong, Guid> identities = [];
     private ulong[] members = [];
-    private FrozenCorruptedParty? savedOrigin;
+    private bool saved;
     private PartyPayloadBuffer payload = new();
-    private Guid localProfile;
     private string requestId = "";
     private string epoch = "";
     private long generation, requestGeneration;
@@ -50,31 +48,29 @@ internal sealed class LobbyPreviewSynchronizer(LobbyPreviewEnvironment environme
     internal string? Error { get; private set; }
     private bool IsHost => environment.LocalNetId == environment.HostNetId;
 
-    internal bool CanReset => IsHost && !IsLoading && members.Length >= 2 &&
-        identities.Count == members.Length && members.All(identities.ContainsKey);
+    // Reset stays available after a failed read so a broken Successor Source can be set aside.
+    internal bool CanReset => IsHost && !IsLoading && members.Length >= 2;
 
-    internal void ResetLineage(Action<Guid, Guid[]> delete)
+    internal void ResetLineage(Action<ulong[]> reset)
     {
         if (!CanReset)
-            throw new InvalidOperationException("Only the host with a complete party identity can reset this opponent.");
-        var profiles = members.Select(id => identities[id]).ToArray();
-        _ = SuccessorGroup.Key(profiles);
-        delete(localProfile, profiles);
+            throw new InvalidOperationException("Only the host with a loaded party preview can reset this opponent.");
+        reset(members.ToArray());
         Guard(BeginHostEpoch);
     }
 
-    internal void Refresh(ulong[] memberNetIds, FrozenCorruptedParty? origin = null)
+    // A saved run previews its original participants, some of whom may be absent.
+    internal void Refresh(ulong[] memberNetIds, bool savedRun = false)
     {
         var next = memberNetIds.Order().ToArray();
-        if (!members.SequenceEqual(next) || savedOrigin?.Digest != origin?.Digest)
+        if (!members.SequenceEqual(next) || saved != savedRun)
         {
-            identities.Clear();
             foreach (var request in requests)
                 retiredRequests.Add((request.Key, request.Value));
             requests.Clear();
         }
         members = next;
-        savedOrigin = origin;
+        saved = savedRun;
         requestId = hostInstance + ":" + (++requestGeneration).ToString(CultureInfo.InvariantCulture);
         epoch = "";
         Reset();
@@ -85,20 +81,13 @@ internal sealed class LobbyPreviewSynchronizer(LobbyPreviewEnvironment environme
             if (members.Length is < 1 or > 4 || members.Distinct().Count() != members.Length ||
                 !members.Contains(environment.LocalNetId) || !members.Contains(environment.HostNetId))
                 throw new JsonException("The lobby must contain its host and one to four distinct participants.");
-            if (savedOrigin != null)
-            {
-                savedOrigin.Validate(members, environment.HostNetId);
-                if (savedOrigin.Lineage != null)
-                    throw new JsonException("A frozen opponent must be previewed from the save, not reselected.");
-            }
             if (members.Length == 1)
             {
                 IsLoading = false;
-                Status = "Waiting for other participants. Multiplayer lineage requires two to four profiles.";
+                Status = "Waiting for other participants. A Corrupted Party requires two to four players.";
                 Notify();
                 return;
             }
-            ReadLocalProfile();
             if (IsHost)
                 BeginHostEpoch();
             else
@@ -115,50 +104,33 @@ internal sealed class LobbyPreviewSynchronizer(LobbyPreviewEnvironment environme
         {
             if (packet.MemberNetIds == null || !packet.MemberNetIds.Order().SequenceEqual(members))
                 return;
-            if (IsHost && packet.Kind == LobbyPreviewMessageKind.RefreshRequest)
+            if (IsHost)
             {
+                if (packet.Kind != LobbyPreviewMessageKind.RefreshRequest)
+                    throw new JsonException("A client attempted to supply host-owned preview data.");
                 ValidatePacket(packet);
                 if (!ParseToken(packet.RequestId, out var nextRequest))
                     throw new JsonException("The preview request has no valid identity token.");
                 if (retiredRequests.Contains((sender, packet.RequestId)))
                     return;
-                if (!requests.TryGetValue(sender, out var previous) || previous != packet.RequestId)
+                if (requests.TryGetValue(sender, out var previous) && previous == packet.RequestId)
                 {
-                    if (previous != null && previous[..32] == packet.RequestId[..32] &&
+                    Deliver(sender);
+                    return;
+                }
+                if (previous != null)
+                {
+                    if (previous[..32] == packet.RequestId[..32] &&
                         ParseToken(previous, out var priorRequest) && nextRequest <= priorRequest)
                         return;
-                    if (previous != null)
-                        retiredRequests.Add((sender, previous));
-                    requests[sender] = packet.RequestId;
-                    BeginHostEpoch();
+                    retiredRequests.Add((sender, previous));
                 }
-                else if (Error != null)
-                    Send(LobbyPreviewMessageKind.Failure, sender, Error);
-                else if (Party != null)
-                {
-                    Send(LobbyPreviewMessageKind.IdentityRequest, sender);
-                    SendParty(Party, sender);
-                }
-                else
-                    Send(LobbyPreviewMessageKind.IdentityRequest, sender);
+                // A new request re-reads the host's history, so a client can retry after a host-side failure.
+                requests[sender] = packet.RequestId;
+                BeginHostEpoch();
                 return;
             }
-            if (IsHost)
-            {
-                if (packet.Epoch != epoch || !requests.TryGetValue(sender, out var expected) ||
-                    packet.RequestId != expected || Error != null)
-                    return;
-                ValidatePacket(packet);
-                if (packet.Kind != LobbyPreviewMessageKind.Identity)
-                    throw new JsonException("A client attempted to supply host-owned preview data.");
-                var profile = Guid.ParseExact(packet.Payload, "N");
-                if (profile == Guid.Empty || identities.TryGetValue(sender, out var previous) && previous != profile)
-                    throw new JsonException("A participant's persistent profile identity changed during preview.");
-                identities[sender] = profile;
-                TryLoadParty();
-                return;
-            }
-            if (packet.Kind == LobbyPreviewMessageKind.IdentityRequest && packet.RequestId == "")
+            if (packet.Kind == LobbyPreviewMessageKind.Announce && packet.RequestId == "")
             {
                 // A host may install its handlers after a client's first request was sent.
                 ValidatePacket(packet);
@@ -167,7 +139,7 @@ internal sealed class LobbyPreviewSynchronizer(LobbyPreviewEnvironment environme
             }
             if (packet.RequestId != requestId)
                 return;
-            if (packet.Kind is LobbyPreviewMessageKind.IdentityRequest or LobbyPreviewMessageKind.Failure)
+            if (packet.Kind is LobbyPreviewMessageKind.Announce or LobbyPreviewMessageKind.Failure)
             {
                 if (!AcceptEpoch(packet.Epoch))
                     return;
@@ -179,8 +151,7 @@ internal sealed class LobbyPreviewSynchronizer(LobbyPreviewEnvironment environme
                 return;
             switch (packet.Kind)
             {
-                case LobbyPreviewMessageKind.IdentityRequest:
-                    Send(LobbyPreviewMessageKind.Identity, environment.HostNetId, localProfile.ToString("N"));
+                case LobbyPreviewMessageKind.Announce:
                     break;
                 case LobbyPreviewMessageKind.Snapshot:
                     ReceiveParty(packet);
@@ -202,9 +173,7 @@ internal sealed class LobbyPreviewSynchronizer(LobbyPreviewEnvironment environme
         retryElapsed += deltaSeconds;
         if (elapsed >= TimeoutSeconds)
         {
-            Fail(savedOrigin == null
-                ? "Timed out loading the lobby preview. All participants must be connected with compatible mod versions."
-                : "Timed out loading the saved party preview from the host. Check the connection and mod versions.");
+            Fail("Timed out loading the party preview from the host. All participants must be connected with compatible mod versions.");
             return;
         }
         if (!IsHost && retryElapsed >= 3)
@@ -220,34 +189,33 @@ internal sealed class LobbyPreviewSynchronizer(LobbyPreviewEnvironment environme
         Reset();
         if (Error != null)
             return;
-        identities.Clear();
-        ReadLocalProfile();
-        if (savedOrigin != null)
+        var party = new FrozenCorruptedParty
         {
-            foreach (var participant in savedOrigin.Participants)
-                identities[participant.NetId] = participant.ProfileUuid;
+            RunId = epoch,
+            HostNetId = environment.HostNetId,
+            Participants = members.ToArray(),
+            Lineage = environment.LoadLineage(members.ToArray())
+        };
+        ValidateParty(party);
+        Complete(party);
+        foreach (var member in members.Where(id => id != environment.LocalNetId))
+        {
+            if (requests.ContainsKey(member))
+                Deliver(member);
+            // Absent saved participants cannot answer; connected ones request the preview themselves.
+            else if (!saved)
+                Send(LobbyPreviewMessageKind.Announce, member);
         }
-        else
-            identities[environment.LocalNetId] = localProfile;
-        foreach (var member in Recipients())
-            Send(LobbyPreviewMessageKind.IdentityRequest, member);
-        if (savedOrigin != null)
-            TryLoadParty();
     }
 
-    private void ReadLocalProfile()
+    private void Deliver(ulong target)
     {
-        localProfile = environment.GetProfileUuid();
-        if (localProfile == Guid.Empty)
-            throw new JsonException("The active profile has no persistent identity.");
-        if (savedOrigin != null &&
-            savedOrigin.Participants.Single(player => player.NetId == environment.LocalNetId).ProfileUuid != localProfile)
-            throw new JsonException("The active profile does not own this saved run participant.");
+        Send(LobbyPreviewMessageKind.Announce, target);
+        if (Error != null)
+            Send(LobbyPreviewMessageKind.Failure, target, Error[..Math.Min(Error.Length, PartyPayloadBuffer.ChunkSize)]);
+        else if (Party != null)
+            SendParty(Party, target);
     }
-
-    // Resume already knows every identity, but absent players have no preview request to answer.
-    private IEnumerable<ulong> Recipients() => members.Where(id => id != environment.LocalNetId &&
-        (savedOrigin == null || requests.ContainsKey(id)));
 
     private bool AcceptEpoch(string candidate)
     {
@@ -270,26 +238,6 @@ internal sealed class LobbyPreviewSynchronizer(LobbyPreviewEnvironment environme
             long.TryParse(value[33..], NumberStyles.None, CultureInfo.InvariantCulture, out version) && version > 0;
     }
 
-    private void TryLoadParty()
-    {
-        if (Party != null || identities.Count != members.Length)
-            return;
-        var profiles = members.Select(id => identities[id]).ToArray();
-        var party = new FrozenCorruptedParty
-        {
-            RunId = epoch,
-            HostNetId = environment.HostNetId,
-            HostProfileUuid = localProfile,
-            GroupKey = SuccessorGroup.Key(profiles),
-            Participants = members.Select(id => new SuccessorParticipant(id, identities[id])).ToArray(),
-            Lineage = environment.LoadLineage(localProfile, profiles)
-        };
-        ValidateParty(party);
-        foreach (var member in Recipients())
-            SendParty(party, member);
-        Complete(party);
-    }
-
     private void ReceiveParty(LobbyPreviewPacket packet)
     {
         var json = payload.Add(packet.Digest, packet.Index, packet.Count, packet.Payload);
@@ -307,14 +255,8 @@ internal sealed class LobbyPreviewSynchronizer(LobbyPreviewEnvironment environme
     private void ValidateParty(FrozenCorruptedParty party)
     {
         party.Validate(members, environment.HostNetId);
-        if (party.RunId != epoch ||
-            party.Participants.Single(player => player.NetId == environment.LocalNetId).ProfileUuid != localProfile)
-            throw new JsonException("The lobby preview does not match this request and active profile.");
-        if (savedOrigin != null && (party.HostProfileUuid != savedOrigin.HostProfileUuid ||
-            party.GroupKey != savedOrigin.GroupKey ||
-            !party.Participants.OrderBy(player => player.NetId)
-                .SequenceEqual(savedOrigin.Participants.OrderBy(player => player.NetId))))
-            throw new JsonException("The lobby preview does not match the saved party identities.");
+        if (party.RunId != epoch)
+            throw new JsonException("The lobby preview does not match this request.");
     }
 
     private void Complete(FrozenCorruptedParty party)
@@ -323,7 +265,7 @@ internal sealed class LobbyPreviewSynchronizer(LobbyPreviewEnvironment environme
         IsLoading = false;
         Status = party.Lineage == null
             ? "First Visit: the host has no Corrupted Party lineage for this exact group."
-            : $"Corrupted Party - {party.Participants.Length} participants, revision {party.Lineage.Revision}.";
+            : $"Corrupted Party - {party.Participants.Length} participants.";
         Notify();
     }
 
@@ -363,7 +305,7 @@ internal sealed class LobbyPreviewSynchronizer(LobbyPreviewEnvironment environme
         Party = null;
         Error = null;
         IsLoading = true;
-        Status = "Loading the host's Corrupted Party; waiting for participant identities.";
+        Status = "Loading the host's Corrupted Party.";
         payload = new PartyPayloadBuffer();
         elapsed = retryElapsed = 0;
         Notify();

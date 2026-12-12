@@ -60,16 +60,11 @@ internal static class CorruptionVisualPlaytest
             [ModelDb.Act<Overgrowth>(), ModelDb.Act<Hive>(), ModelDb.Act<Glory>()],
             [], "ARCHITECT-BOUND-ECHO-" + character.Id.Entry, GameMode.Standard, false);
         var human = run.Players.Single();
-        var destination = ProjectSettings.GlobalizePath(
-            SaveManager.Instance.GetProfileScopedPath("TheArchitect/corrupted_player_snapshot.json"));
-        Require(RunManager.Instance.ShouldSave &&
-            Path.GetFullPath(destination).StartsWith(NativeDemoSafety.RuntimePath + "/", StringComparison.Ordinal),
-            $"{label}: snapshot and run saves are disposable");
+        Require(RunManager.Instance.ShouldSave && NativeDemoSafety.Enabled, $"{label}: run saves are disposable");
         var snapshot = CorruptedPlayerSnapshot.Capture(human);
         Require(snapshot.ResolveCharacter() == character &&
             snapshot.Deck.Length == character.StartingDeck.Count(), $"{label}: fixture is the actual new-run starting deck");
-        Require(CorruptedPlayerStore.Commit("bound-echo-" + label, "VisualProbe", snapshot) != null,
-            $"{label}: generated snapshot committed without captured user data");
+        PlaytestSuccessor.Seed(snapshot);
         await Task.Delay(1500);
         var entry = new DevConsole(shouldAllowDebugCommands: true).ProcessCommand("architect");
         if (!entry.success || entry.task == null)

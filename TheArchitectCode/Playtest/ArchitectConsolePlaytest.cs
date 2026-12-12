@@ -42,7 +42,7 @@ internal static class ArchitectConsolePlaytest
         if (run.Act is not ArchitectAct || run.Acts.Count != 4)
             throw new InvalidOperationException("Architect console command did not enter Act 4.");
         if (CommandLineHelper.HasArg("architect-repeat"))
-            ArchitectRun.Get(run).EntrySnapshot = new CorruptedPlayerEnvelope
+            ArchitectRun.Get(run).EntrySnapshot = new CorruptedPlayerSource
             {
                 Revision = 1,
                 Snapshot = CorruptedPlayerSnapshot.Capture(run.Players[0])

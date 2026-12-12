@@ -29,19 +29,27 @@ The Watcher's offer category for repetition, scaling, and relic duplication.
 _Avoid_: Bargain slot, guaranteed drawback
 
 **First Visit**:
-An Architect Act entered when no compatible Corrupted Player Snapshot exists for the active profile or Successor Group, so the Corrupted Player is skipped.
+An Architect Act entered when there is no Successor Source, or when any of its characters is no longer available. Every Corrupted Player is skipped.
 _Avoid_: First attempt, first run, empty lineage
 
-**Blitz History**:
-The separate set of Corrupted Player Snapshots and Successor Lineages used by Blitz runs. Every other game mode uses the standard history.
-_Avoid_: Blitz lineage, mode profile
+**Successor Mode**:
+The game-mode partition whose runs succeed each other: Standard, Dread, Blitz, or Daily. Custom runs belong to their mode.
+_Avoid_: Blitz History, bucket, mode profile
 
 **Repeat Visit**:
-An Architect Act entered with a compatible Corrupted Player Snapshot or complete saved Successor Group, adding a separate Corrupted Player Elite before the Architect boss.
+An Architect Act entered with a Successor Source, adding a separate Corrupted Player Elite before the Architect boss.
 _Avoid_: Rematch, second visit
 
+**Successor Source**:
+The most recent completed, non-abandoned run that fought the Architect boss with the same Successor Mode and the same solo player or Successor Group, after any Successor Reset. Its final decks become the Corrupted Players.
+_Avoid_: Lineage file, snapshot file, last run
+
+**Successor Reset**:
+A solo player's or host's choice to set aside the current Successor Source for one Successor Mode and group, so the next Architect Act is a First Visit until a newer run fights the Architect.
+_Avoid_: Delete deck, wipe lineage
+
 **Corrupted Player Snapshot**:
-A terminal record of one participant's character identity, final deck including upgrades, and maximum health. It excludes relics, current health, and defeat state.
+One participant's character identity, final deck including upgrades, and maximum health taken from a Successor Source. It excludes relics, current health, and defeat state.
 _Avoid_: Run save, checkpoint, ghost, build
 
 **Architect Outcome**:
@@ -49,23 +57,19 @@ The mod-owned result of the Act 4 fights, either Architect Win for defeating the
 _Avoid_: Run result, Act 3 result
 
 **Successor Lineage**:
-The latest complete set of Corrupted Player Snapshots recorded for one exact group membership after a terminal Architect encounter. Every participant retains a copy, so changing the host between runs preserves the group's lineage.
-_Avoid_: History, archive
+The succession of Successor Sources for one Successor Mode and one solo player or Successor Group. Every participant's run history holds it, so changing the host between runs preserves it.
+_Avoid_: Archive, lineage file
 
 **Successor Group**:
-An order-independent set of participants identified by their persistent profile identities. Changing any participant identity creates a different group.
-_Avoid_: Lobby, party slot order
-
-**Lineage Owner**:
-A participant profile that retains its own copy of a Successor Group's lineage. The host selects its copy for the next run, and every participant advances their copy from that shared encounter.
-_Avoid_: Party owner, server
+An order-independent set of two to four participants identified by their platform accounts. Adding, removing, or swapping any account creates a different group.
+_Avoid_: Lobby, party slot order, profile identity
 
 **Corrupted Player**:
 The corrupted version of a previous player character, restored from a compatible Corrupted Player Snapshot, that confronts the current party before the Architect. This is the enemy, not the human player challenging the Architect.
 _Avoid_: Challenger, Corrupted Challenger, player clone, ghost player
 
 **Corrupted Party**:
-The complete set of Corrupted Players from the latest saved Successor Lineage, fought together in an Elite encounter before the separate Architect boss encounter.
+The complete set of Corrupted Players from a Successor Group's Successor Source, fought together in an Elite encounter before the separate Architect boss encounter.
 _Avoid_: Random member, representative character
 
 **Corrupted Player Simulation**:

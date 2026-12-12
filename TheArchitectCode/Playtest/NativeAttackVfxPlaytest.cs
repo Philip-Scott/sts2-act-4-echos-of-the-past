@@ -29,11 +29,11 @@ internal static class NativeAttackVfxPlaytest
         var cards = Enumerable.Range(0, 5).Select(_ => JsonSerializer.SerializeToElement(
             ModelDb.Card<Wound>().ToMutable().ToSerializable(),
             JsonSerializationUtility.GetTypeInfo<SerializableCard>())).ToArray();
-        CorruptedPlayerStore.Commit("attack-vfx-probe", "Probe", new CorruptedPlayerSnapshot(
+        PlaytestSuccessor.Seed(new CorruptedPlayerSnapshot(
             character, 1000, cards, CorruptedPlayerSnapshot.Hash(character, 1000, cards)));
     }
 
-    internal static async Task Run(NGame game, RunState run, CorruptedPlayerEnvelope snapshot)
+    internal static async Task Run(NGame game, RunState run, CorruptedPlayerSource snapshot)
     {
         if (!NativeDemoSafety.Enabled)
             throw new InvalidOperationException("Attack VFX probes require the disposable smoke environment.");

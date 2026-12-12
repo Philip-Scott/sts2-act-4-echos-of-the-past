@@ -19,27 +19,20 @@ public sealed partial class ArchitectRun
             {
                 if (string.IsNullOrEmpty(json))
                     return;
-                var state = JsonSerializer.Deserialize<ArchitectRun>(json) ??
-                    throw new JsonException("Architect run state is null.");
+                var state = Deserialize(json);
                 state.ValidatePlaytestOpponents();
+                var players = run.Players.Select(player => player.NetId).ToArray();
                 if (state.StartingHostNetId is { } startingHost)
-                    state.BindNetworkOrigin(run.Players.Select(player => player.NetId).ToArray(), startingHost);
-                if (state.Origin is { } origin)
-                    origin.Validate(run.Players.Select(player => player.NetId).ToArray(), origin.HostNetId);
-                if (state.PendingParty is { } pending)
+                    state.BindNetworkOrigin(players, startingHost);
+                state.EntrySnapshot?.Validate();
+                foreach (var party in new[] { state.PendingParty, state.EntryParty }.OfType<FrozenCorruptedParty>())
                 {
-                    pending.Validate(run.Players.Select(player => player.NetId).ToArray(), pending.HostNetId);
-                    if (state.Id != pending.RunId || state.Origin == null ||
-                        state.Origin.GroupKey != pending.GroupKey || state.Origin.HostNetId != pending.HostNetId)
-                        throw new JsonException("Architect pending party does not match its saved run lineage.");
+                    party.Validate(players, party.HostNetId);
+                    if (state.Id != party.RunId || state.StartingHostNetId != party.HostNetId)
+                        throw new JsonException("Architect saved frozen party does not match its run.");
                 }
-                if (state.EntryParty is { } party)
-                {
-                    party.Validate(run.Players.Select(player => player.NetId).ToArray(), party.HostNetId);
-                    if (!state.Entered || state.Id != party.RunId || state.Origin == null ||
-                        state.Origin.GroupKey != party.GroupKey || state.Origin.HostNetId != party.HostNetId)
-                        throw new JsonException("Architect saved frozen party does not match its run lineage.");
-                }
+                if (state.EntryParty != null && !state.Entered)
+                    throw new JsonException("Architect saved entry party belongs to an unentered run.");
                 States.Remove(run);
                 States.Add(run, state);
             },
@@ -47,19 +40,13 @@ public sealed partial class ArchitectRun
             reader => reader.ReadString());
     }
 
-    public void Enter(CorruptedHistory history)
+    public void Enter(GameMode mode)
     {
         if (Entered)
             return;
-        if (Origin != null)
+        if (StartingHostNetId != null)
             throw new InvalidOperationException("Multiplayer entry requires the host's synchronized party.");
-        EntrySnapshot = CorruptedPlayerStore.Load(history);
-        if (EntrySnapshot?.Snapshot?.ResolveCharacter() == null && EntrySnapshot != null)
-        {
-            MainFile.Logger.Warn("Previous Corrupted Player character is unavailable; using First Visit.");
-            EntrySnapshot = null;
-        }
+        EntrySnapshot = RunHistorySource.Solo(mode);
         Entered = true;
     }
-
 }

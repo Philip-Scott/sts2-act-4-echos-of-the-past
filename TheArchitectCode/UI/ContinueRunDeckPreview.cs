@@ -36,6 +36,7 @@ internal partial class ContinueRunDeckPreview : Control
     private LobbyPreviewSynchronizer? synchronizer;
     private string? loadError;
     private string? lastSyncError;
+    private CorruptedPlayerSnapshot[]? soloSource;
 
     internal static void Attach(Control screen, SerializableRun? save, LoadRunLobby? lobby = null)
     {
@@ -103,7 +104,10 @@ internal partial class ContinueRunDeckPreview : Control
             return;
         preview = new CorruptedDeckPreview { Name = "CorruptedDeckPreview" };
         if (synchronizer == null)
+        {
             LoadSelection();
+            LoadSoloSource();
+        }
         else if (synchronizer?.Error != null)
             RefreshSavedParty();
         UpdatePreview();
@@ -123,16 +127,14 @@ internal partial class ContinueRunDeckPreview : Control
                 values.TryGetValue(ContinueRunPreviewSelection.SaveKey, out json);
             selection = ContinueRunPreviewSelection.Read(json, save.Players.Select(player => player.NetId).ToArray());
             loadError = null;
-            if (selection.UnselectedParty == null || lobby == null)
+            if (!selection.NeedsSource || lobby == null)
                 return;
             var net = lobby.NetService;
             ulong host = net.Type == NetGameType.Host ? net.NetId :
                 net is NetClientGameService client ? client.HostNetId :
                 throw new InvalidOperationException("The preview requires the lobby's host/client service.");
             synchronizer = new LobbyPreviewSynchronizer(new LobbyPreviewEnvironment(
-                net.NetId, host, CorruptedPlayerStore.GetProfileUuid,
-                (profile, members) => CorruptedPartyStore.Load(
-                    CorruptedPlayerStore.HistoryDirectory(CorruptedPlayerStore.HistoryFor(save.GameMode)), profile, members),
+                net.NetId, host, members => RunHistorySource.Party(save.GameMode, members),
                 (packet, target) =>
                 {
                     // The saved group includes absent peers. Only connected peers can receive replies.
@@ -155,7 +157,25 @@ internal partial class ContinueRunDeckPreview : Control
     }
 
     private void RefreshSavedParty() =>
-        synchronizer!.Refresh(save.Players.Select(player => player.NetId).ToArray(), selection!.UnselectedParty);
+        synchronizer!.Refresh(save.Players.Select(player => player.NetId).ToArray(), savedRun: true);
+
+    // Reading history is deferred until the preview opens; the main menu builds this control often.
+    private void LoadSoloSource()
+    {
+        soloSource = null;
+        if (lobby != null || selection is not { NeedsSource: true } || save.Players.Count != 1)
+            return;
+        try
+        {
+            soloSource = RunHistorySource.Solo(save.GameMode)?.Snapshot is { } snapshot ? [snapshot] : [];
+        }
+        catch (Exception error) when (error is JsonException or InvalidOperationException or ArgumentException or
+            NotSupportedException or IOException or UnauthorizedAccessException)
+        {
+            MainFile.Logger.Error($"Cannot load the Corrupted Player Successor Source: {error}");
+            loadError = error.Message;
+        }
+    }
 
     private void Receive(CustomMessageWrapper message, ulong sender)
     {
@@ -178,6 +198,8 @@ internal partial class ContinueRunDeckPreview : Control
             preview!.SetPreview(decks, sync.Party == null ? CorruptedDeckButton.Localize("LOADING") :
                 decks.Length == 0 ? CorruptedDeckButton.Localize("FIRST_VISIT_PARTY") : null);
         }
+        else if (soloSource is { } source)
+            preview!.SetPreview(source, source.Length == 0 ? CorruptedDeckButton.Localize("FIRST_VISIT") : null);
         else if (selection is { } saved)
             preview!.SetPreview(saved.Snapshots,
                 saved.StatusKey is { } key ? CorruptedDeckButton.Localize(key) : null);

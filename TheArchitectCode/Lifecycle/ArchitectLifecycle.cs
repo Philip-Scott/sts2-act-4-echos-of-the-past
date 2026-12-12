@@ -162,7 +162,7 @@ internal static class CaptureCorruptedPlayerAtEntryPatch
                 throw new InvalidOperationException("Act 4 cannot start before every peer validates the host's frozen party.");
         }
         else
-            ArchitectRun.Get(run).Enter(CorruptedPlayerStore.HistoryFor(run.GameMode));
+            ArchitectRun.Get(run).Enter(run.GameMode);
     }
 }
 
@@ -230,23 +230,7 @@ internal static class ArchitectOutcomePatch
         {
             ArchitectEnding.CaptureProgress(run);
             state.Outcome = isVictory ? "ArchitectWin" : "ArchitectLoss";
-            if (__instance.ShouldSave)
-            {
-                try
-                {
-                    state.SnapshotRevision = ArchitectMultiplayer.IsMultiplayer(__instance)
-                        ? ArchitectMultiplayer.RecordOutcome(run, state.Outcome)
-                        : CorruptedPlayerStore.Commit(state.Id, state.Outcome,
-                            CorruptedPlayerSnapshot.Capture(run.Players.Single()),
-                            CorruptedPlayerStore.HistoryFor(run.GameMode));
-                }
-                catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException or
-                    InvalidOperationException or NotSupportedException or OverflowException)
-                {
-                    MainFile.Logger.Error($"Architect successor was not recorded; previous lineage preserved: {error}");
-                    NativeCorruptedPlayerPreflight.Show("The terminal party could not be recorded: " + error.Message);
-                }
-            }
+            // The game's own Run History entry for this run becomes the next Successor Source.
         }
         isVictory = true;
     }

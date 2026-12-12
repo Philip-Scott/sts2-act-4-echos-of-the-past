@@ -120,8 +120,7 @@ internal static class ArchitectHistoryPlaytest
         await RunManager.Instance.SetUpSavedSingleplayer(run, save);
         await game.LoadRun(run, save.PreFinishedRoom);
 
-        if (CorruptedPlayerStore.Commit("history-setup-" + opponent.History.StartTime, "HistoryVictory", snapshot) == null)
-            throw new IOException($"Could not persist Slot {setup.ProfileId}'s Corrupted Player.");
+        PlaytestSuccessor.Seed(snapshot, opponent.History.StartTime);
         var player = run.Players.Single();
         if (setup.ForceMirror && !HandheldMirror.CanOffer(player))
             throw new InvalidDataException("The selected victory does not own three distinct Mirror source relics.");

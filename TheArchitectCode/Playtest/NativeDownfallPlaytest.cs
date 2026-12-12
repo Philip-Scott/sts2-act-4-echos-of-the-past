@@ -119,7 +119,7 @@ internal static class NativeDownfallPlaytest
         manager.GenerateRooms();
         ArchitectLifecycle.AppendAct(run);
         var state = ArchitectRun.Get(run);
-        state.EntrySnapshot = new CorruptedPlayerEnvelope { Revision = 1, Snapshot = snapshot };
+        state.EntrySnapshot = new CorruptedPlayerSource { Revision = 1, Snapshot = snapshot };
         state.Entered = true;
         await PreloadManager.LoadRunAssets([human.Character, character]);
         manager.Launch();

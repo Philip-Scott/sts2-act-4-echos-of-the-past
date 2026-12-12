@@ -199,14 +199,10 @@ internal static class NativeDemoPlaytest
             [], "ARCHITECT-NATIVE-INTEGRATION", GameMode.Standard, false);
         Require(RunManager.Instance.ShouldSave, "disposable native save path enabled");
         var input = Path.Combine(NativeDemoSafety.RuntimePath, "snapshot-input.json");
-        var destination = ProjectSettings.GlobalizePath(SaveManager.Instance.GetProfileScopedPath("TheArchitect/corrupted_player_snapshot.json"));
-        Require(destination.StartsWith(NativeDemoSafety.RuntimePath + "/", StringComparison.Ordinal),
-            "snapshot destination is disposable");
-        Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
         if (CommandLineHelper.HasArg("architect-native-attack-vfx"))
             NativeAttackVfxPlaytest.PrepareSnapshot();
         else
-            File.Copy(input, destination, overwrite: true);
+            PlaytestSuccessor.Seed(PlaytestSuccessor.Read(input));
         if (CommandLineHelper.HasArg("architect-native-nondefect"))
         {
             CardModel[] probe = [ModelDb.Card<Zap>().ToMutable(), ModelDb.Card<Coolheaded>().ToMutable(),
@@ -214,12 +210,12 @@ internal static class NativeDemoPlaytest
             var cards = probe.Select(c => JsonSerializer.SerializeToElement(c.ToSerializable(),
                 JsonSerializationUtility.GetTypeInfo<SerializableCard>())).ToArray();
             var character = ModelDb.Character<Ironclad>().Id.ToString();
-            CorruptedPlayerStore.Commit("non-defect-probe", "Probe", new CorruptedPlayerSnapshot(character, 80, cards,
+            PlaytestSuccessor.Seed(new CorruptedPlayerSnapshot(character, 80, cards,
                 CorruptedPlayerSnapshot.Hash(character, 80, cards)));
         }
         if (CommandLineHelper.HasArg("architect-native-fool"))
             NativeFoolPlaytest.CommitSnapshot();
-        var expected = CorruptedPlayerStore.Load() ?? throw new InvalidOperationException("Snapshot input not loaded.");
+        var expected = RunHistorySource.Playtest?.Solo ?? throw new InvalidOperationException("Snapshot input not loaded.");
         if (CommandLineHelper.HasArg("architect-native-attack-vfx"))
         {
             await NativeAttackVfxPlaytest.Run(game, run, expected);
@@ -320,7 +316,7 @@ internal static class NativeDemoPlaytest
                 ValueProp.Unblockable | ValueProp.Unpowered, human.Creature);
             MainFile.Logger.Info("NATIVE loss probe: first hit of native TwinStrike is lethal; remaining hit must not re-target.");
             PlayerCmd.EndTurn(human, false);
-            await Finish(game, run, actor, expected.Revision, "ArchitectLoss");
+            await Finish(game, run, actor, "ArchitectLoss");
             return;
         }
         await SaveManager.Instance.SaveRun(null);
@@ -393,7 +389,7 @@ internal static class NativeDemoPlaytest
         await CreatureCmd.Kill(boss, true);
         await CombatManager.Instance.CheckWinCondition();
         ArchitectMusicPlaytest.AssertStopped(music);
-        await Finish(game, run, actor, expected.Revision, "ArchitectWin");
+        await Finish(game, run, actor, "ArchitectWin");
     }
 
     private static async Task InspectCorruptedPlayerDisplay(NGame game, NativeCorruptedPlayer actor)
@@ -522,20 +518,16 @@ internal static class NativeDemoPlaytest
             $"Corrupted Player hand ({rect.End.Y}) rests directly on its health bar ({bar.Y})");
     }
 
-    private static async Task Finish(NGame game, RunState run, NativeCorruptedPlayer actor, long initialRevision, string outcome)
+    private static async Task Finish(NGame game, RunState run, NativeCorruptedPlayer actor, string outcome)
     {
         await ArchitectEndingPlaytest.Complete(run, outcome);
         await WaitFor(() => NOverlayStack.Instance?.Peek() is NGameOverScreen);
         Require(ArchitectRun.Get(run).Outcome == outcome, $"native outcome preserved: {outcome}");
         Require(actor.Cleaned, "actor cleaned after terminal outcome");
-        var committed = CorruptedPlayerStore.Load() ?? throw new InvalidOperationException("Terminal snapshot missing.");
-        Require(committed.Revision == initialRevision + 1 && committed.Outcome == outcome &&
-            committed.TerminalRunId == ArchitectRun.Get(run).Id, "terminal snapshot committed exactly once");
-        Require(CorruptedPlayerStore.Commit(committed.TerminalRunId!, outcome, committed.Snapshot!) == committed.Revision,
-            "terminal commit deduplicated");
+        Require(PlaytestSuccessor.RecordedAsSource(run), "the run's native history is the next Successor Source");
         await Task.Delay(1500);
         await Capture("result");
-        MainFile.Logger.Info($"NATIVE SMOKE PASSED ({outcome}): production actor with real snapshot and native terminal persistence.");
+        MainFile.Logger.Info($"NATIVE SMOKE PASSED ({outcome}): production actor with real snapshot and native Run History succession.");
         game.GetTree().Quit();
     }
 

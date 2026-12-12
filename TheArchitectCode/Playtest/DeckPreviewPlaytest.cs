@@ -36,6 +36,7 @@ internal static class DeckPreviewPlaytest
     {
         var menu = game.MainMenu ?? throw new InvalidOperationException("The native main menu is unavailable.");
         await Task.Delay(5000);
+        RunHistorySource.Playtest = new(null, null);
         CheckMessageRoundtrip();
         CheckDisposedScreenCleanup();
         var stack = menu.SubmenuStack;
@@ -71,12 +72,10 @@ internal static class DeckPreviewPlaytest
 
         var snapshotPath = Path.Combine(NativeDemoSafety.RuntimePath, "snapshot-input.json");
         var snapshot = File.Exists(snapshotPath)
-            ? CorruptedPlayerStore.Load(snapshotPath)?.Snapshot ??
-                throw new InvalidDataException("The supplied deck-preview snapshot could not be loaded.")
+            ? PlaytestSuccessor.Read(snapshotPath)
             : SampleDeck();
-        Check(CorruptedPlayerStore.Commit("deck-preview-smoke", "ArchitectWin", snapshot) != null,
-            "Disposable snapshot is saved.");
-        var before = JsonSerializer.Serialize(CorruptedPlayerStore.Load());
+        PlaytestSuccessor.Seed(snapshot);
+        var before = JsonSerializer.Serialize(RunHistorySource.Playtest);
         screen.InitializeSingleplayer();
         stack.Push(screen);
         await Task.Delay(800);
@@ -95,8 +94,8 @@ internal static class DeckPreviewPlaytest
         await NativeDemoPlaytest.Capture("deck-inspection");
         preview.Close();
         await Task.Delay(100);
-        Check(JsonSerializer.Serialize(CorruptedPlayerStore.Load()) == before,
-            "Opening and inspecting cards never changes the snapshot.");
+        Check(JsonSerializer.Serialize(RunHistorySource.Playtest) == before,
+            "Opening and inspecting cards never changes the Successor Source.");
         stack.Pop();
         await Task.Delay(400);
 
@@ -127,8 +126,8 @@ internal static class DeckPreviewPlaytest
         CharacterSelectDeckPreview.Detach(screen);
         Check(screen.GetNodeOrNull<CharacterSelectDeckPreview>("ArchitectDeckPreview") == null,
             "Repeated cleanup of a live character-select screen leaves no preview.");
-        Check(JsonSerializer.Serialize(CorruptedPlayerStore.Load()) == before,
-            "Multiplayer preview does not replace the single-player snapshot.");
+        Check(JsonSerializer.Serialize(RunHistorySource.Playtest) == before,
+            "Multiplayer preview does not replace the single-player Successor Source.");
         await CheckContinuePreview(menu);
         MainFile.Logger.Info("DECK PREVIEW SMOKE PASSED: character select and native solo/multiplayer continue screens, frozen selections, first visits, upgrades, inspection, party tabs, focus, and live/disposed screen cleanup.");
         game.GetTree().Quit();
@@ -144,16 +143,15 @@ internal static class DeckPreviewPlaytest
         var state = new ArchitectRun
         {
             Entered = true,
-            EntrySnapshot = new CorruptedPlayerEnvelope { Revision = 1, Snapshot = snapshot }
+            EntrySnapshot = new CorruptedPlayerSource { Revision = 1, Snapshot = snapshot }
         };
         SetResumeSelection(save, state);
         // The profile's current lineage must deliberately disagree with the run's frozen deck.
         var otherCards = snapshot.Deck.Take(1).ToArray();
         var other = new CorruptedPlayerSnapshot(snapshot.CharacterId, 99, otherCards,
             CorruptedPlayerSnapshot.Hash(snapshot.CharacterId, 99, otherCards));
-        Check(CorruptedPlayerStore.Commit("continue-newer-lineage", "ArchitectWin", other) != null,
-            "Continue probe has a different disposable on-disk successor.");
-        var lineageBefore = JsonSerializer.Serialize(CorruptedPlayerStore.Load());
+        PlaytestSuccessor.Seed(other, 2);
+        var lineageBefore = JsonSerializer.Serialize(RunHistorySource.Playtest);
         await runSaves.SaveRun(save, isMultiplayer: false);
         var savedBefore = SavedRunJson(saveManager.LoadRunSave().SaveData!);
         var nativeContinue = menu.GetNode<NButton>("MainMenuTextButtons/ContinueButton");
@@ -183,7 +181,7 @@ internal static class DeckPreviewPlaytest
         await Task.Delay(200);
         Check(button.IsVisibleInTree(), "Continue preview returns after closing a submenu.");
         Check(SavedRunJson(saveManager.LoadRunSave().SaveData!) == savedBefore &&
-            JsonSerializer.Serialize(CorruptedPlayerStore.Load()) == lineageBefore,
+            JsonSerializer.Serialize(RunHistorySource.Playtest) == lineageBefore,
             "Continue preview leaves the serialized run and current lineage unchanged.");
 
         SetResumeSelection(save, new ArchitectRun { Entered = true });
@@ -206,7 +204,8 @@ internal static class DeckPreviewPlaytest
         button = menu.GetNode<CorruptedDeckButton>("ArchitectContinueDeckPreview/ViewDeck");
         Press(button);
         await Task.Delay(100);
-        CheckPreviewMessage(OpenPreview(), "NOT_SELECTED");
+        // Before Act 4, solo Continue previews the current Successor Source.
+        CheckPreviewCards(OpenPreview(), other.Deck.Length);
         saveManager.DeleteCurrentRun();
         menu.RefreshButtons();
         await Task.Delay(100);
@@ -218,23 +217,15 @@ internal static class DeckPreviewPlaytest
         var host = new NetHostGameService(default);
         Check(host.StartENetHost(0, 3) == null, "Isolated resumed multiplayer host starts.");
         save = ResumeSave([host.NetId, host.NetId + 1]);
-        var participants = save.Players.Select((player, index) =>
-            new SuccessorParticipant(player.NetId, index == 0 ? CorruptedPlayerStore.GetProfileUuid() :
-                new Guid(index + 1, 0, 0, new byte[8]))).ToArray();
-        var origin = new FrozenCorruptedParty
+        var participants = save.Players.Select(player => player.NetId).ToArray();
+        state = new ArchitectRun { Id = "continue-party" };
+        state.BindNetworkOrigin(participants, host.NetId);
+        state.EnterParty(new FrozenCorruptedParty
         {
-            RunId = "continue-party", HostNetId = host.NetId, HostProfileUuid = participants[0].ProfileUuid,
-            GroupKey = SuccessorGroup.Key(participants.Select(player => player.ProfileUuid)), Participants = participants
-        };
-        state = new ArchitectRun();
-        state.BindOrigin(origin);
-        state.EnterParty(origin with
-        {
-            Lineage = new CorruptedPartyEnvelope
+            RunId = state.Id, HostNetId = host.NetId, Participants = participants,
+            Lineage = new CorruptedPartySource
             {
-                HostProfileUuid = origin.HostProfileUuid, GroupKey = origin.GroupKey, Revision = 1,
-                TerminalRunId = "continue-party-prior", Outcome = "ArchitectWin",
-                Members = [new(participants[0].ProfileUuid, snapshot), new(participants[1].ProfileUuid, other)]
+                SourceStartTime = 1, Members = [new(participants[0], snapshot), new(participants[1], other)]
             }
         });
         SetResumeSelection(save, state);
@@ -255,29 +246,25 @@ internal static class DeckPreviewPlaytest
         Press(tabs.GetChild<CorruptedDeckButton>(1));
         CheckPreviewCards(preview, other.Deck.Length);
         await NativeDemoPlaytest.Capture("deck-continue-party-frozen");
-        Check(SavedRunJson(save) == partyBefore && JsonSerializer.Serialize(CorruptedPlayerStore.Load()) == lineageBefore,
-            "Resumed party preview is read-only and does not reselect a local lineage.");
+        Check(SavedRunJson(save) == partyBefore && JsonSerializer.Serialize(RunHistorySource.Playtest) == lineageBefore,
+            "Resumed party preview is read-only and does not reselect a Successor Source.");
         preview.Close();
         await Task.Delay(100);
-        var profiles = participants.Select(player => player.ProfileUuid).ToArray();
-        foreach (var id in new[] { "reset-party-1", "reset-party-2" })
-            CorruptedPartyStore.Commit(CorruptedPlayerStore.ProfileDirectory, origin.HostProfileUuid,
-                origin with { RunId = id }, "ArchitectWin", state.EntryParty!.Lineage!.Members);
+        PlaytestSuccessor.SeedParty(state.EntryParty!.Lineage!.Members);
+        var soloBefore = JsonSerializer.Serialize(RunHistorySource.Playtest!.Solo);
         for (int click = 1; click <= 9; click++)
         {
             RightClick(button);
             await Task.Delay(80);
-            Check(SavedRunJson(save) == partyBefore &&
-                CorruptedPartyStore.Load(CorruptedPlayerStore.ProfileDirectory, origin.HostProfileUuid, profiles) != null,
+            Check(SavedRunJson(save) == partyBefore && RunHistorySource.Playtest?.Party != null,
                 $"Party right click {click} does not reset early.");
         }
         await NativeDemoPlaytest.Capture("deck-reset-party-before-tenth");
         RightClick(button);
         await Task.Delay(2500);
-        Check(CorruptedPartyStore.Load(CorruptedPlayerStore.ProfileDirectory, origin.HostProfileUuid, profiles) == null,
-            "Tenth host click deletes only this party's primary and backup.");
-        Check(JsonSerializer.Serialize(CorruptedPlayerStore.Load()) == lineageBefore,
-            "Party reset preserves the solo lineage.");
+        Check(RunHistorySource.Playtest?.Party == null, "Tenth host click sets aside this party's Successor Source.");
+        Check(JsonSerializer.Serialize(RunHistorySource.Playtest?.Solo) == soloBefore,
+            "Party reset preserves the solo Successor Source.");
         CheckResetSave(runSaves.LoadMultiplayerRunSave().SaveData!, save.Players.Select(player => player.NetId).ToArray());
         await Task.Delay(200);
         Check(!host.IsConnected && NModalContainer.Instance?.OpenModal == null &&
@@ -293,34 +280,23 @@ internal static class DeckPreviewPlaytest
     private static async Task CheckUnselectedPartyPreview(NMainMenu menu, RunSaveManager runSaves,
         CorruptedPlayerSnapshot first, CorruptedPlayerSnapshot second)
     {
-        var hostProfile = CorruptedPlayerStore.GetProfileUuid();
-        var otherProfile = Guid.NewGuid();
-        var profiles = new[] { hostProfile, otherProfile };
         foreach (bool hasHistory in new[] { true, false })
         {
             var host = new NetHostGameService(default);
             Check(host.StartENetHost(0, 3) == null, "Isolated pre-Act-4 resume host starts.");
             var save = ResumeSave([host.NetId, host.NetId + 1]);
-            var origin = new FrozenCorruptedParty
-            {
-                RunId = "continue-before-act4", HostNetId = host.NetId, HostProfileUuid = hostProfile,
-                GroupKey = SuccessorGroup.Key(profiles),
-                Participants = [new(host.NetId, hostProfile), new(host.NetId + 1, otherProfile)]
-            };
-            var state = new ArchitectRun();
-            state.BindOrigin(origin);
+            var state = new ArchitectRun { Id = "continue-before-act4" };
+            state.BindNetworkOrigin([host.NetId, host.NetId + 1], host.NetId);
             SetResumeSelection(save, state);
+            // Lobby order differs from NetId order to prove members follow their NetIds.
             if (hasHistory)
-                CorruptedPartyStore.Commit(CorruptedPlayerStore.ProfileDirectory, hostProfile,
-                    origin with { RunId = "previous-party-victory" }, "ArchitectWin",
-                    [new(hostProfile, first), new(otherProfile, second)]);
+                PlaytestSuccessor.SeedParty([new(host.NetId + 1, second), new(host.NetId, first)]);
             else
-                CorruptedPartyStore.Delete(CorruptedPlayerStore.ProfileDirectory, hostProfile, profiles);
+                RunHistorySource.Playtest = RunHistorySource.Playtest! with { Party = null };
             await runSaves.SaveRun(save, isMultiplayer: true);
             save = runSaves.LoadMultiplayerRunSave().SaveData!;
             var before = SavedRunJson(save);
-            var lineageBefore = JsonSerializer.Serialize(
-                CorruptedPartyStore.Load(CorruptedPlayerStore.ProfileDirectory, hostProfile, profiles));
+            var lineageBefore = JsonSerializer.Serialize(RunHistorySource.Playtest);
             var screen = menu.SubmenuStack.GetSubmenuType<NMultiplayerLoadGameScreen>();
             screen.InitializeAsHost(host, save);
             menu.SubmenuStack.Push(screen);
@@ -337,12 +313,12 @@ internal static class DeckPreviewPlaytest
             {
                 var tabs = preview.GetChildren().OfType<HBoxContainer>().Single();
                 Check(tabs.GetChildCount() == 2, "Pre-Act-4 Continue shows both saved opponents before the other player joins.");
-                // Party files sort by profile UUID rather than network/lobby order.
-                var saved = CorruptedPartyStore.Load(CorruptedPlayerStore.ProfileDirectory, hostProfile, profiles)!;
-                for (int index = 0; index < saved.Members.Length; index++)
+                // The preview lists the host's selection in NetId order.
+                var decks = new[] { first, second };
+                for (int index = 0; index < decks.Length; index++)
                 {
                     Press(tabs.GetChild<CorruptedDeckButton>(index));
-                    CheckPreviewCards(preview, saved.Members[index].Snapshot.Deck.Length);
+                    CheckPreviewCards(preview, decks[index].Deck.Length);
                 }
             }
             else
@@ -350,9 +326,8 @@ internal static class DeckPreviewPlaytest
             await NativeDemoPlaytest.Capture(hasHistory ? "deck-continue-party-before-act4" : "deck-continue-party-no-history");
             Check(SavedRunJson(save) == before && SavedRunJson(runSaves.LoadMultiplayerRunSave().SaveData!) == before,
                 "Pre-Act-4 Continue does not freeze a selection or rewrite the run.");
-            Check(JsonSerializer.Serialize(CorruptedPartyStore.Load(
-                CorruptedPlayerStore.ProfileDirectory, hostProfile, profiles)) == lineageBefore,
-                "Pre-Act-4 Continue leaves the host's party history unchanged.");
+            Check(JsonSerializer.Serialize(RunHistorySource.Playtest) == lineageBefore,
+                "Pre-Act-4 Continue leaves the host's Successor Source unchanged.");
             menu.SubmenuStack.Pop();
             await Task.Delay(200);
             Check(!host.IsConnected && NModalContainer.Instance?.OpenModal == null &&
@@ -366,8 +341,9 @@ internal static class DeckPreviewPlaytest
         var save = ResumeSave([1]);
         SetResumeSelection(save, new ArchitectRun
         {
-            Entered = true, EntrySnapshot = new CorruptedPlayerEnvelope { Snapshot = snapshot }
+            Entered = true, EntrySnapshot = new CorruptedPlayerSource { Snapshot = snapshot }
         });
+        PlaytestSuccessor.Seed(snapshot);
         var strings = ExtendedSaveHandlers<IRunState, SerializableRun>.ExtendedData[save].DictForType<string>();
         strings["OtherMod.Save"] = "preserved by reset";
         await runSaves.SaveRun(save, isMultiplayer: false);
@@ -375,13 +351,12 @@ internal static class DeckPreviewPlaytest
         await Task.Delay(200);
         var button = menu.GetNode<CorruptedDeckButton>("ArchitectContinueDeckPreview/ViewDeck");
         var savedBefore = SavedRunJson(SaveManager.Instance.LoadRunSave().SaveData!);
-        var identity = CorruptedPlayerStore.GetProfileUuid();
         for (int click = 1; click <= 9; click++)
         {
             RightClick(button);
             await Task.Delay(80);
             Check(SavedRunJson(SaveManager.Instance.LoadRunSave().SaveData!) == savedBefore &&
-                CorruptedPlayerStore.Load() != null, $"Solo right click {click} does not reset early.");
+                RunHistorySource.Playtest?.Solo != null, $"Solo right click {click} does not reset early.");
         }
         Check(NModalContainer.Instance?.OpenModal == null, "Right clicks never activate the normal preview.");
         await NativeDemoPlaytest.Capture("deck-reset-solo-before-tenth");
@@ -392,8 +367,7 @@ internal static class DeckPreviewPlaytest
         button.Hide();
         button.Show();
         await Task.Delay(2500);
-        Check(CorruptedPlayerStore.Load() == null && CorruptedPlayerStore.GetProfileUuid() == identity,
-            "Tenth solo click removes primary and backup but preserves profile identity.");
+        Check(RunHistorySource.Playtest?.Solo == null, "Tenth solo click sets aside the solo Successor Source.");
         var corrected = SaveManager.Instance.LoadRunSave().SaveData!;
         CheckResetSave(corrected, [1]);
         Check(ExtendedSaveHandlers<IRunState, SerializableRun>.ExtendedData[corrected].DictForType<string>()

@@ -5,7 +5,7 @@ using TheArchitect.TheArchitectCode.Persistence;
 
 namespace TheArchitect.TheArchitectCode.Multiplayer;
 
-public enum ArchitectPartyMessageKind { IdentityRequest, Identity, Origin, EntryRequest, Prepare, Acknowledge, Commit, Reject, Failure }
+public enum ArchitectPartyMessageKind { EntryRequest, Prepare, Acknowledge, Commit, Reject, Failure }
 
 public sealed record ArchitectPartyPacket
 {
@@ -23,9 +23,7 @@ internal sealed record PartySyncEnvironment(
     ulong LocalPlayer,
     ulong HostPlayer,
     ulong Seed,
-    bool IsInArchitectAct,
-    Func<Guid> GetProfileUuid,
-    Func<Guid, Guid[], CorruptedPartyEnvelope?> LoadLineage,
+    Func<ulong[], CorruptedPartySource?> LoadLineage,
     Action<FrozenCorruptedParty> ValidateContent,
     Action<ArchitectPartyPacket, ulong?> Send,
     Action<string> ShowError,
@@ -34,17 +32,16 @@ internal sealed record PartySyncEnvironment(
     Func<bool>? IsCurrent = null,
     TimeSpan? Timeout = null);
 
+// The host selects the Corrupted Party from its own Run History and freezes it; peers only validate content.
 internal sealed class PartySynchronizer
 {
     private readonly PartySyncEnvironment environment;
     private readonly ArchitectRun state;
     private readonly ulong[] originalPlayers;
     private readonly ulong host;
-    private readonly Dictionary<ulong, Guid> identities = [];
     private readonly TaskCompletionSource<bool> ready = new();
     private readonly PartyPayloadBuffer payload = new();
     private PartyEntryConsensus? consensus;
-    private Guid localProfile;
     private bool started;
     private bool requested;
     private bool committed;
@@ -69,20 +66,8 @@ internal sealed class PartySynchronizer
         try
         {
             state.BindNetworkOrigin(originalPlayers, host);
-            localProfile = environment.GetProfileUuid();
-            if (state.Origin is { } origin)
-            {
-                origin.Validate(originalPlayers, host);
-                if (origin.Participants.Single(player => player.NetId == environment.LocalPlayer).ProfileUuid != localProfile)
-                    throw new JsonException("The active profile does not own this saved run participant.");
-            }
-            else if (state.Entered || environment.IsInArchitectAct)
-                throw new JsonException("This multiplayer Act 4 save has no original party identity; entry cannot be reconstructed.");
-            identities[environment.LocalPlayer] = localProfile;
-            if (IsHost)
-                Send(ArchitectPartyMessageKind.IdentityRequest);
-            else
-                Send(ArchitectPartyMessageKind.Identity, localProfile.ToString("N"));
+            if (state.Entered && state.EntryParty == null)
+                throw new JsonException("The saved multiplayer encounter is missing its frozen party.");
         }
         catch (Exception failure)
         {
@@ -99,12 +84,9 @@ internal sealed class PartySynchronizer
             {
                 requested = true;
                 if (IsHost)
-                {
-                    Send(ArchitectPartyMessageKind.IdentityRequest);
                     TryPrepare();
-                }
                 else
-                    Send(ArchitectPartyMessageKind.EntryRequest, localProfile.ToString("N"));
+                    Send(ArchitectPartyMessageKind.EntryRequest);
             }
         }
         catch (Exception failure)
@@ -166,22 +148,12 @@ internal sealed class PartySynchronizer
     {
         switch (message.Kind)
         {
-            case ArchitectPartyMessageKind.Identity:
             case ArchitectPartyMessageKind.EntryRequest:
-                var profile = Guid.ParseExact(message.Payload, "N");
-                if (profile == Guid.Empty || identities.TryGetValue(sender, out var previous) && previous != profile ||
-                    state.Origin is { } origin &&
-                    origin.Participants.Single(player => player.NetId == sender).ProfileUuid != profile)
-                    throw new JsonException("An original participant's persistent profile identity changed.");
-                identities[sender] = profile;
-                BindOrigin();
-                if (message.Kind == ArchitectPartyMessageKind.EntryRequest)
-                    requested = true;
-                if (state.Origin != null)
-                    SendOrigin(sender);
-                TryPrepare();
+                // A peer that reconnects or reaches Act 4 late receives the party that is already frozen.
+                if (consensus != null)
+                    SendParty(consensus.Party, sender);
                 if (committed)
-                    SendParty(consensus!.Party, sender);
+                    Send(ArchitectPartyMessageKind.Commit, digest: consensus!.Digest, target: sender);
                 break;
             case ArchitectPartyMessageKind.Acknowledge:
                 if (consensus == null)
@@ -204,17 +176,6 @@ internal sealed class PartySynchronizer
     {
         switch (message.Kind)
         {
-            case ArchitectPartyMessageKind.IdentityRequest:
-                Send(ArchitectPartyMessageKind.Identity, localProfile.ToString("N"));
-                break;
-            case ArchitectPartyMessageKind.Origin:
-                var origin = JsonSerializer.Deserialize<FrozenCorruptedParty>(message.Payload)
-                    ?? throw new JsonException("The host supplied an empty original party.");
-                Validate(origin);
-                if (origin.Lineage != null)
-                    throw new JsonException("Original party registration cannot select a lineage.");
-                state.BindOrigin(origin);
-                break;
             case ArchitectPartyMessageKind.Prepare:
                 var json = payload.Add(message.Digest, message.Index, message.Count, message.Payload);
                 if (json == null)
@@ -224,10 +185,20 @@ internal sealed class PartySynchronizer
                 Validate(party);
                 if (party.Digest != message.Digest)
                     throw new JsonException("The transferred Architect party content hash does not match.");
+                if (consensus != null)
+                {
+                    if (consensus.Digest != party.Digest)
+                        throw new JsonException("The host attempted to replace a prepared Architect party.");
+                    Send(ArchitectPartyMessageKind.Acknowledge, digest: party.Digest);
+                    return;
+                }
                 if (state.Entered && state.EntryParty?.Digest != party.Digest)
                     throw new JsonException("The host attempted to replace a saved Architect encounter.");
                 if (state.PendingParty is { } pending && pending.Digest != party.Digest)
                     throw new JsonException("The host attempted to replace a previously frozen Architect entry.");
+                // A fresh run gives every peer its own run id until the host's frozen party names the shared one.
+                if (!state.Entered && state.PendingParty == null)
+                    state.Id = party.RunId;
                 state.PendingParty = party;
                 environment.ValidateContent(party);
                 consensus = new PartyEntryConsensus(party, originalPlayers, host);
@@ -236,6 +207,8 @@ internal sealed class PartySynchronizer
             case ArchitectPartyMessageKind.Commit:
                 if (consensus == null || consensus.Digest != message.Digest)
                     throw new JsonException("The host committed an Architect party this peer did not validate.");
+                if (committed)
+                    return;
                 state.EnterParty(consensus.Party);
                 committed = true;
                 ready.TrySetResult(true);
@@ -248,52 +221,35 @@ internal sealed class PartySynchronizer
         }
     }
 
-    private void BindOrigin()
-    {
-        if (identities.Count != originalPlayers.Length)
-            return;
-        var origin = new FrozenCorruptedParty
-        {
-            RunId = state.Id,
-            HostNetId = host,
-            HostProfileUuid = localProfile,
-            GroupKey = SuccessorGroup.Key(identities.Values),
-            Participants = originalPlayers.Select(id => new SuccessorParticipant(id, identities[id])).ToArray()
-        };
-        origin.Validate(originalPlayers, host);
-        state.BindOrigin(origin);
-        SendOrigin();
-    }
-
-    private void SendOrigin(ulong? target = null) =>
-        Send(ArchitectPartyMessageKind.Origin, JsonSerializer.Serialize(state.Origin), target: target);
-
     private void TryPrepare()
     {
-        if (!requested || state.Origin == null || consensus != null || identities.Count != originalPlayers.Length)
+        if (!requested || consensus != null)
             return;
         var party = state.EntryParty ?? state.PendingParty;
         if (state.Entered && party == null)
             throw new JsonException("The saved multiplayer encounter is missing its frozen party.");
-        party ??= state.Origin with
+        party ??= new FrozenCorruptedParty
         {
-            Lineage = environment.LoadLineage(localProfile,
-                state.Origin.Participants.Select(player => player.ProfileUuid).ToArray())
+            RunId = state.Id,
+            HostNetId = host,
+            Participants = originalPlayers,
+            Lineage = environment.LoadLineage(originalPlayers)
         };
         Validate(party);
         state.PendingParty = party;
         environment.ValidateContent(party);
         consensus = new PartyEntryConsensus(party, originalPlayers, host);
         consensus.Acknowledge(host, consensus.Digest);
-        SendOrigin();
         SendParty(party);
+        if (consensus.Ready)
+            Commit();
     }
 
     private void Validate(FrozenCorruptedParty party)
     {
         party.Validate(originalPlayers, host);
-        if (party.Participants.Single(player => player.NetId == environment.LocalPlayer).ProfileUuid != localProfile)
-            throw new JsonException("The host's party contains a different identity for the active profile.");
+        if (party.RunId != state.Id && (state.Entered || state.PendingParty != null))
+            throw new JsonException("The host's party belongs to a different run.");
     }
 
     private void Commit()
@@ -343,13 +299,8 @@ internal sealed class PartySynchronizer
             return "committed";
         if (IsHost)
         {
-            var missingIdentities = originalPlayers.Where(id => !identities.ContainsKey(id)).ToArray();
-            if (missingIdentities.Length > 0)
-                return $"host is waiting for profile identities from {string.Join(", ", missingIdentities)}";
             if (!requested)
                 return "host has not started entry";
-            if (state.Origin == null)
-                return "host has not bound the original party";
             if (consensus == null)
                 return "host has not prepared the party";
             var missing = consensus.Missing.ToArray();

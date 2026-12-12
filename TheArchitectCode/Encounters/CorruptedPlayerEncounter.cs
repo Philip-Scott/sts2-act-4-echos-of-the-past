@@ -60,7 +60,7 @@ public sealed class CorruptedPlayerEncounter : CustomEncounterModel
             corruptedPlayer.Configure(characters[index]!,
                 CorruptedPlayerHealth.CalculateMaxHp(snapshot.MaxHp,
                     CorruptedAscension.Has(run, AscensionLevel.ToughEnemies)), snapshot.Deck,
-                $"{run.Rng.StringSeed}|{state.EncounterRevision}|{snapshot.ContentHash}|{Id}" +
+                $"{run.Rng.StringSeed}|{state.EncounterSourceKey}|{snapshot.ContentHash}|{Id}" +
                 (snapshots.Count > 1 ? $"|party:{index}" : ""), counterpart);
             corruptedPlayer.SetFormationIndex(counterpart == null ? index : Array.IndexOf(formation, counterpart));
             monsters.Add((corruptedPlayer, null));

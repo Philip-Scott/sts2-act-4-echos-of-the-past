@@ -1,3 +1,7 @@
+---
+status: superseded by ADR-0002
+---
+
 # Own multiplayer successor lineages per host
 
 Multiplayer Successor Lineages are local, profile-scoped records owned exclusively by the profile that hosted the recorded run. Although a Successor Group is identified by an order-independent set of persistent profile UUIDs, different hosts keep separate lineages for that same group; this avoids replica reconciliation and remote deletion promises while cloud portability is unavailable, at the cost of lineage continuity when the host changes.

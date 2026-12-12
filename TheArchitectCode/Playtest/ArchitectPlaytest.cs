@@ -64,7 +64,7 @@ public sealed class ArchitectPlaytest : IBootstrapSettings
         ArchitectLifecycle.AppendAct(run);
         ArchitectRun.Get(run).Entered = true;
         ArchitectRun.Get(run).EntrySnapshot = CommandLineHelper.HasArg("architect-repeat")
-            ? new CorruptedPlayerEnvelope { Revision = 1, Snapshot = CorruptedPlayerSnapshot.Capture(localPlayer) }
+            ? new CorruptedPlayerSource { Revision = 1, Snapshot = CorruptedPlayerSnapshot.Capture(localPlayer) }
             : null;
         if (CommandLineHelper.HasArg("architect-feedback"))
         {
@@ -76,7 +76,7 @@ public sealed class ArchitectPlaytest : IBootstrapSettings
             var deck = cards.Select(card => JsonSerializer.SerializeToElement(card.ToSerializable(),
                 JsonSerializationUtility.GetTypeInfo<SerializableCard>())).ToArray();
             var original = CorruptedPlayerSnapshot.Capture(localPlayer);
-            ArchitectRun.Get(run).EntrySnapshot = new CorruptedPlayerEnvelope
+            ArchitectRun.Get(run).EntrySnapshot = new CorruptedPlayerSource
             {
                 Revision = 1,
                 Snapshot = original with
@@ -302,26 +302,14 @@ public sealed class ArchitectPlaytest : IBootstrapSettings
 
     private static void SmokeStorage(Player player)
     {
-        var path = Path.Combine(OS.GetUserDataDir(), "TheArchitect", $"smoke-{Guid.NewGuid():N}.json");
-        try
-        {
-            var snapshot = CorruptedPlayerSnapshot.Capture(player);
-            var first = CorruptedPlayerStore.Commit(path, "first", "ArchitectWin", snapshot);
-            var duplicate = CorruptedPlayerStore.Commit(path, "first", "ArchitectWin", snapshot);
-            var second = CorruptedPlayerStore.Commit(path, "second", "ArchitectLoss", snapshot);
-            var loaded = CorruptedPlayerStore.Load(path);
-            var backup = CorruptedPlayerStore.Load(path + ".backup");
-            if (first != 1 || duplicate != 1 || second != 2 || loaded?.Revision != 2 || backup?.Revision != 1 ||
-                loaded.ProfileUuid != backup.ProfileUuid || loaded.Snapshot?.ContentHash != snapshot.ContentHash ||
-                loaded.Snapshot.RestoreDeck().Count != player.Deck.Cards.Count)
-                throw new InvalidOperationException("Corrupted Player snapshot roundtrip, backup, or idempotent commit failed.");
-            MainFile.Logger.Info("Architect smoke: native snapshot roundtrip, atomic backup, and duplicate commit passed.");
-        }
-        finally
-        {
-            foreach (var suffix in new[] { "", ".backup", ".tmp", ".backup.tmp", ".invalid" })
-                File.Delete(path + suffix);
-        }
+        var snapshot = CorruptedPlayerSnapshot.Capture(player);
+        var source = JsonSerializer.Deserialize<CorruptedPlayerSource>(
+            JsonSerializer.Serialize(new CorruptedPlayerSource { SourceStartTime = 1, Snapshot = snapshot }));
+        source?.Validate();
+        if (source?.Snapshot?.ContentHash != snapshot.ContentHash ||
+            source.Snapshot.RestoreDeck().Count != player.Deck.Cards.Count)
+            throw new InvalidOperationException("Corrupted Player snapshot roundtrip failed.");
+        MainFile.Logger.Info("Architect smoke: native snapshot roundtrip passed.");
     }
 }
 

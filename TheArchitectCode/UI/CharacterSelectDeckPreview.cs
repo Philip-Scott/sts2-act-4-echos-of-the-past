@@ -27,10 +27,6 @@ internal partial class CharacterSelectDeckPreview : Control
     private string? lastError;
     private bool stopped;
 
-    // The lobby can switch modes while open, so read the history on each use.
-    private CorruptedHistory History => CorruptedPlayerStore.HistoryFor(lobby.GameMode);
-    private string HistoryDirectory => CorruptedPlayerStore.HistoryDirectory(History);
-
     // Standard and Blitz character select share the button layout this preview anchors to.
     internal static void Attach(Control screen, StartRunLobby lobby)
     {
@@ -88,8 +84,8 @@ internal partial class CharacterSelectDeckPreview : Control
             net is NetClientGameService client ? client.HostNetId :
             throw new InvalidOperationException("The preview requires the lobby's host/client service.");
         synchronizer = new LobbyPreviewSynchronizer(new LobbyPreviewEnvironment(
-            net.NetId, host, CorruptedPlayerStore.GetProfileUuid,
-            (profile, members) => CorruptedPartyStore.Load(HistoryDirectory, profile, members),
+            // The lobby can switch modes while open, so read the mode on each use.
+            net.NetId, host, members => RunHistorySource.Party(lobby.GameMode, members),
             (packet, target) =>
             {
                 var message = new CustomMessageWrapper { Message = new LobbyDeckPreviewMessage { Packet = packet } };
@@ -110,11 +106,10 @@ internal partial class CharacterSelectDeckPreview : Control
     {
         try
         {
-            var snapshot = CorruptedPlayerStore.Load(History)?.Snapshot;
-            if (snapshot?.ResolveCharacter() is not null)
+            if (RunHistorySource.Solo(lobby.GameMode)?.Snapshot is { } snapshot)
                 SetPreview([snapshot], null);
             else
-                SetPreview([], CorruptedDeckButton.Localize(snapshot == null ? "FIRST_VISIT" : "UNAVAILABLE_CHARACTER"));
+                SetPreview([], CorruptedDeckButton.Localize("FIRST_VISIT"));
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException or
             ArgumentException or InvalidOperationException or NotSupportedException)
@@ -140,12 +135,11 @@ internal partial class CharacterSelectDeckPreview : Control
     {
         if (synchronizer == null)
         {
-            CorruptedPlayerStore.Delete(History);
+            RunHistorySource.Reset(lobby.GameMode, [lobby.NetService.NetId]);
             LoadSingleplayer();
         }
         else
-            synchronizer.ResetLineage((host, profiles) =>
-                CorruptedPartyStore.Delete(HistoryDirectory, host, profiles));
+            synchronizer.ResetLineage(members => RunHistorySource.Reset(lobby.GameMode, members));
         return Task.CompletedTask;
     });
 

@@ -12,35 +12,38 @@ internal static class ContinueRunPreviewTests
             var state = new ArchitectRun
             {
                 Entered = true,
-                EntrySnapshot = new CorruptedPlayerEnvelope { Revision = 4, Snapshot = snapshot }
+                EntrySnapshot = new CorruptedPlayerSource { SourceStartTime = 4, Snapshot = snapshot }
             };
             var json = JsonSerializer.Serialize(state);
             var result = ContinueRunPreviewSelection.Read(json, [10]);
-            Check(result.StatusKey == null && result.Snapshots.Single().ContentHash == snapshot.ContentHash);
+            Check(result.StatusKey == null && !result.NeedsSource && result.Snapshots.Single().ContentHash == snapshot.ContentHash);
             Check(result.Snapshots[0].Deck[0].GetProperty("custom").GetString() == "preserved");
             Check(JsonSerializer.Serialize(state) == json);
         });
         test("continue solo First Visit remains frozen even without an entry snapshot", () =>
         {
             var result = Read(new ArchitectRun { Entered = true }, [10]);
-            Check(result.Snapshots.Length == 0 && result.StatusKey == "FROZEN_FIRST_VISIT");
+            Check(result.Snapshots.Length == 0 && result.StatusKey == "FROZEN_FIRST_VISIT" && !result.NeedsSource);
         });
-        test("continue preview never treats an unselected or missing extension as a frozen First Visit", () =>
+        test("continue preview previews the current Successor Source before anything is frozen", () =>
         {
-            Check(ContinueRunPreviewSelection.Read(null, [10]).StatusKey == "NOT_SELECTED");
-            Check(Read(new ArchitectRun(), [10]).StatusKey == "NOT_SELECTED");
+            Check(ContinueRunPreviewSelection.Read(null, [10]) is { StatusKey: "NOT_SELECTED", NeedsSource: true });
+            Check(Read(new ArchitectRun(), [10]) is { StatusKey: "NOT_SELECTED", NeedsSource: true });
+            var state = PartyState(2);
+            var before = JsonSerializer.Serialize(state);
+            Check(Read(state, [10, 20]) is { StatusKey: "NOT_SELECTED", NeedsSource: true, Snapshots.Length: 0 });
+            Check(JsonSerializer.Serialize(state) == before && state.PendingParty == null && !state.Entered);
         });
         foreach (var count in new[] { 2, 3, 4 })
         {
             test($"continue {count}-player preview uses the full saved party regardless of connected lobby size", () =>
             {
                 var state = PartyState(count);
-                var frozen = state.Origin! with { Lineage = Lineage(state.Origin!) };
+                var frozen = Party(state, withLineage: true);
                 state.EnterParty(frozen);
                 var json = JsonSerializer.Serialize(state);
-                var result = ContinueRunPreviewSelection.Read(json,
-                    state.OriginalNetworkIds!.Reverse().ToArray());
-                Check(result.StatusKey == null && result.Snapshots.Length == count);
+                var result = ContinueRunPreviewSelection.Read(json, state.OriginalNetworkIds!.Reverse().ToArray());
+                Check(result.StatusKey == null && !result.NeedsSource && result.Snapshots.Length == count);
                 Check(result.Snapshots.Select(snapshot => snapshot.ContentHash)
                     .SequenceEqual(frozen.Lineage!.Members.Select(member => member.Snapshot.ContentHash)));
                 Check(JsonSerializer.Serialize(state) == json && state.EntryParty!.Digest == frozen.Digest);
@@ -49,52 +52,16 @@ internal static class ContinueRunPreviewTests
         test("continue multiplayer preview preserves a saved pending selection before entry commits", () =>
         {
             var state = PartyState(2);
-            state.PendingParty = state.Origin! with { Lineage = Lineage(state.Origin!) };
-            Check(Read(state, [10, 20]).Snapshots.Length == 2);
+            state.PendingParty = Party(state, withLineage: true);
+            Check(Read(state, [10, 20]) is { Snapshots.Length: 2, NeedsSource: false });
             Check(!state.Entered && state.EntryParty == null && state.PendingParty != null);
         });
         test("continue multiplayer frozen First Visit takes precedence over other saved data", () =>
         {
             var state = PartyState(2);
-            state.EnterParty(state.Origin!);
-            state.EntrySnapshot = new CorruptedPlayerEnvelope { Snapshot = Snapshot(200) };
+            state.EnterParty(Party(state, withLineage: false));
             var result = Read(state, [10, 20]);
-            Check(result.Snapshots.Length == 0 && result.StatusKey == "FROZEN_FIRST_VISIT");
-        });
-        test("continue multiplayer origin registration is not a selected First Visit", () =>
-        {
-            var state = PartyState(2);
-            var before = JsonSerializer.Serialize(state);
-            var selection = Read(state, [10, 20]);
-            Check(selection.StatusKey == "NOT_SELECTED" && selection.Snapshots.Length == 0);
-            Check(selection.UnselectedParty?.Digest == state.Origin!.Digest);
-            Check(JsonSerializer.Serialize(state) == before && state.PendingParty == null && !state.Entered);
-        });
-        test("continue frozen and pending selections never request current lineage", () =>
-        {
-            var state = PartyState(2);
-            state.PendingParty = state.Origin! with { Lineage = Lineage(state.Origin!) };
-            Check(Read(state, [10, 20]).UnselectedParty == null);
-            state.EnterParty(state.PendingParty);
-            Check(Read(state, [10, 20]).UnselectedParty == null);
-            state.EntryParty = state.Origin;
-            Check(Read(state, [10, 20]).UnselectedParty == null);
-        });
-        test("continue unselected preview rejects inconsistent saved party identities before any lineage lookup", () =>
-        {
-            var state = PartyState(2);
-            Reject(() => Read(state, [10, 30]));
-            state.StartingHostNetId = 20;
-            Reject(() => Read(state, [10, 20]));
-            state = PartyState(2);
-            state.Id = "another-run";
-            Reject(() => Read(state, [10, 20]));
-            state = PartyState(2);
-            state.OriginalNetworkIds = [10, 30];
-            Reject(() => Read(state, [10, 20]));
-            state = PartyState(2);
-            state.Origin = state.Origin! with { Lineage = Lineage(state.Origin!) };
-            Reject(() => Read(state, [10, 20]));
+            Check(result.Snapshots.Length == 0 && result.StatusKey == "FROZEN_FIRST_VISIT" && !result.NeedsSource);
         });
         test("continue preview rejects missing or mismatched frozen multiplayer data", () =>
         {
@@ -102,18 +69,22 @@ internal static class ContinueRunPreviewTests
             state.Entered = true;
             Reject(() => Read(state, [10, 20]));
             state.Entered = false;
-            state.EnterParty(state.Origin! with { Lineage = Lineage(state.Origin!) });
+            state.EnterParty(Party(state, withLineage: true));
             Reject(() => Read(state, [10, 30]));
             Reject(() => Read(state, [10]));
             state.Id = "another-run";
             Reject(() => Read(state, [10, 20]));
+            state = PartyState(2);
+            state.PendingParty = Party(state, withLineage: true);
+            state.StartingHostNetId = null;
+            Reject(() => Read(state, [10, 20]));
         });
-        test("continue preview rejects invalid snapshots without silently selecting another lineage", () =>
+        test("continue preview rejects invalid snapshots without silently selecting another source", () =>
         {
             var state = new ArchitectRun
             {
                 Entered = true,
-                EntrySnapshot = new CorruptedPlayerEnvelope { Snapshot = Snapshot(80) with { MaxHp = 90 } }
+                EntrySnapshot = new CorruptedPlayerSource { Snapshot = Snapshot(80) with { MaxHp = 90 } }
             };
             Reject(() => Read(state, [10]));
             Reject(() => ContinueRunPreviewSelection.Read("null", [10]));
@@ -124,7 +95,7 @@ internal static class ContinueRunPreviewTests
             var snapshot = Snapshot(80, "CHARACTER.MISSING_MOD");
             var result = Read(new ArchitectRun
             {
-                Entered = true, EntrySnapshot = new CorruptedPlayerEnvelope { Snapshot = snapshot }
+                Entered = true, EntrySnapshot = new CorruptedPlayerSource { Snapshot = snapshot }
             }, [10]);
             Check(result.StatusKey == null && result.Snapshots.Single().CharacterId == snapshot.CharacterId);
         });
@@ -135,24 +106,19 @@ internal static class ContinueRunPreviewTests
 
     private static ArchitectRun PartyState(int count)
     {
-        var players = Enumerable.Range(1, count)
-            .Select(index => new SuccessorParticipant((ulong)index * 10, new Guid(index, 0, 0, new byte[8])))
-            .ToArray();
-        var state = new ArchitectRun();
-        state.BindOrigin(new FrozenCorruptedParty
-        {
-            RunId = "saved-run", HostNetId = players[0].NetId, HostProfileUuid = players[0].ProfileUuid,
-            GroupKey = SuccessorGroup.Key(players.Select(player => player.ProfileUuid)), Participants = players
-        });
+        var state = new ArchitectRun { Id = "saved-run" };
+        state.BindNetworkOrigin(Enumerable.Range(1, count).Select(index => (ulong)index * 10).ToArray(), 10);
         return state;
     }
 
-    private static CorruptedPartyEnvelope Lineage(FrozenCorruptedParty party) => new()
+    private static FrozenCorruptedParty Party(ArchitectRun state, bool withLineage) => new()
     {
-        HostProfileUuid = party.HostProfileUuid, GroupKey = party.GroupKey, Revision = 3,
-        TerminalRunId = "previous-run", Outcome = "ArchitectLoss",
-        Members = party.Participants.Select((player, index) =>
-            new CorruptedPartyMember(player.ProfileUuid, Snapshot(80 + index))).ToArray()
+        RunId = state.Id, HostNetId = 10, Participants = state.OriginalNetworkIds!,
+        Lineage = withLineage ? new CorruptedPartySource
+        {
+            SourceStartTime = 3,
+            Members = state.OriginalNetworkIds!.Select((player, index) => new CorruptedPartyMember(player, Snapshot(80 + index))).ToArray()
+        } : null
     };
 
     private static CorruptedPlayerSnapshot Snapshot(int hp, string character = "CHARACTER.IRONCLAD")

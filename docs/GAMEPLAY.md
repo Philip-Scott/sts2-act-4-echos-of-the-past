@@ -426,31 +426,37 @@ with disposable data and Steam disabled. Its captures and log go under
 
 ## Saves and multiplayer lineages
 
-Corrupted Players are stored locally in the active **modded** profile's
-`TheArchitect/corrupted_player_snapshot.json`, with an atomic replacement and backup.
-They are not synchronized through Steam Cloud. Keep the same character/content
-mods enabled for the next visit; in single-player, an unavailable character produces a First Visit.
+Corrupted Players come from the active profile's native Run History, which Steam
+Cloud syncs (newest 100 files). The Successor Source is the newest completed,
+non-abandoned run that fought the Architect boss in the same Successor Mode
+(Standard, Dread, Blitz or Daily; custom runs use their mode) with
+the same solo player or exact set of platform accounts. Each player's character,
+final deck and maximum HP at the Architect fight become a Corrupted Player.
+Dying to the Corrupted Player Elite never fought the Architect, so the previous
+source stays in effect. See the [design](design/successors-from-run-history.md).
 
-Every multiplayer participant stores a separate local copy under
-`TheArchitect/multiplayer/<local-profile-uuid>/<group-key>.json`. A group is an
-order-independent set of persistent profile identities; changing a participant
-starts a separate lineage, but changing hosts between runs does not.
-Both Architect wins and losses replace the complete saved party atomically on
-every participant's computer, including participants who died. All copies advance
-from the shared encounter's revision, regardless of prior local history.
-Existing host saves remain compatible. Clients never replace their own
-single-player snapshots with the party.
-Act 4 waits for every original participant to validate the host's frozen party,
-and saves/rejoins retain that same selection. Missing content or failed
-synchronization blocks entry with an error rather than loading a partial party.
-Changing hosts during an ongoing run is not supported.
+If any source character is not installed, the visit is a First Visit for the whole
+party. A source card that is not installed becomes the game's Deprecated Card,
+which the Corrupted Player plays normally (draw 1, exhaust).
+
+Every participant's game writes the same history entry, so changing hosts between
+runs keeps the party's opponents. In co-op the host selects from its own history
+and freezes the party into the run save; Act 4 waits for every original
+participant to validate it, and saves/rejoins retain that same selection.
+Clients never select from their own history. Changing hosts during an ongoing
+run is not supported.
+
+A Successor Reset is stored in the game's mod storage
+(`mod_data/TheArchitect/successor-resets/profile<N>.json`), which is local to the
+computer. Files from earlier versions (`TheArchitect/corrupted_player_snapshot.json`,
+`profile_identity.json`, `multiplayer/`, `blitz/`) are no longer read or changed.
 
 ## Saved-deck previews
 
 On the single-player and multiplayer character-select screens, **View Corrupted
 Deck** (or **View Corrupted Decks**) appears beneath the confirm checkmark.
 Browse the saved deck, including upgrades and enchantments, and click a card to
-inspect it. Multiplayer previews use the host's lineage for the current complete
+inspect it. Multiplayer previews use the host's Run History for the current complete
 group, with one deck tab per Corrupted Player; joining or leaving refreshes the
 preview for everyone. First Visits and unavailable previews are explained rather
 than showing a different opponent. Browsing does not change saved decks or ready

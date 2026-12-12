@@ -3,17 +3,17 @@ using TheArchitect.TheArchitectCode.Persistence;
 
 namespace TheArchitect.TheArchitectCode.UI;
 
+// NeedsSource means nothing is frozen yet, so the preview shows the current Successor Source instead.
 internal sealed record ContinueRunPreviewSelection(CorruptedPlayerSnapshot[] Snapshots, string? StatusKey,
-    FrozenCorruptedParty? UnselectedParty = null)
+    bool NeedsSource = false)
 {
     internal const string SaveKey = "TheArchitect.Run.v1";
 
     internal static ContinueRunPreviewSelection Read(string? json, IReadOnlyCollection<ulong> players)
     {
         if (string.IsNullOrEmpty(json))
-            return new([], "NOT_SELECTED");
-        var state = JsonSerializer.Deserialize<ArchitectRun>(json) ??
-            throw new JsonException("Architect run state is null.");
+            return new([], "NOT_SELECTED", true);
+        var state = ArchitectRun.Deserialize(json);
         state.ValidatePlaytestOpponents();
         if (state.PlaytestOpponents is { } opponents)
         {
@@ -28,38 +28,22 @@ internal sealed record ContinueRunPreviewSelection(CorruptedPlayerSnapshot[] Sna
             {
                 if (state.Entered)
                     throw new JsonException("The saved multiplayer run is missing its frozen Corrupted Party.");
-                if (state.Origin is not { } savedOrigin)
-                    return new([], "NOT_SELECTED");
-                savedOrigin.Validate(players, state.StartingHostNetId ??
-                    throw new JsonException("The saved multiplayer run is missing its starting host."));
-                if (state.Id != savedOrigin.RunId || savedOrigin.Lineage != null ||
-                    state.OriginalNetworkIds is not { } originalPlayers ||
-                    !originalPlayers.Order().SequenceEqual(players.Order()))
-                    throw new JsonException("The saved party identities do not match the run.");
-                return new([], "NOT_SELECTED", savedOrigin);
+                return new([], "NOT_SELECTED", true);
             }
             party.Validate(players, state.StartingHostNetId ??
                 throw new JsonException("The saved multiplayer run is missing its starting host."));
-            if (state.Origin is not { } origin || state.Id != party.RunId ||
-                origin.RunId != party.RunId || origin.HostNetId != party.HostNetId ||
-                origin.HostProfileUuid != party.HostProfileUuid || origin.GroupKey != party.GroupKey ||
-                !origin.Participants.SequenceEqual(party.Participants) ||
-                (state.EntryParty != null) != state.Entered)
-                throw new JsonException("The saved Corrupted Party does not match its run lineage.");
+            if (state.Id != party.RunId || (state.EntryParty != null) != state.Entered)
+                throw new JsonException("The saved Corrupted Party does not match its run.");
             return Selected(party.Lineage?.Members.Select(member => member.Snapshot).ToArray() ?? []);
         }
-        if (state.EntryParty != null || state.PendingParty != null || state.Origin != null ||
-            state.StartingHostNetId != null)
+        if (state.EntryParty != null || state.PendingParty != null || state.StartingHostNetId != null)
             throw new JsonException("A saved multiplayer lineage cannot be previewed as a solo run.");
         if (!state.Entered)
-            return new([], "NOT_SELECTED");
-        if (state.EntrySnapshot is not { } envelope)
+            return new([], "NOT_SELECTED", true);
+        if (state.EntrySnapshot is not { } source)
             return Selected([]);
-        if (envelope.SchemaVersion != 1 || envelope.Revision < 0 || envelope.ProfileUuid == Guid.Empty ||
-            envelope.Snapshot == null)
-            throw new JsonException("The saved Corrupted Player envelope is invalid.");
-        envelope.Snapshot.Validate();
-        return Selected([envelope.Snapshot]);
+        source.Validate();
+        return Selected([source.Snapshot!]);
     }
 
     private static ContinueRunPreviewSelection Selected(CorruptedPlayerSnapshot[] snapshots) =>

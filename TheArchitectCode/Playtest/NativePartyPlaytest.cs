@@ -135,32 +135,26 @@ internal static class NativePartyPlaytest
         var state = ArchitectRun.Get(run);
         if (count == 1)
         {
-            state.EntrySnapshot = new CorruptedPlayerEnvelope { Revision = 1, Snapshot = snapshots[0] };
+            state.EntrySnapshot = new CorruptedPlayerSource { Revision = 1, Snapshot = snapshots[0] };
             state.Entered = true;
         }
         else
         {
-            var participants = players.Select((player, index) =>
-                new SuccessorParticipant(player.NetId, Guid.Parse((index + 1).ToString("x32")))).ToArray();
-            var origin = new FrozenCorruptedParty
+            var participants = players.Select(player => player.NetId).ToArray();
+            var frozen = new FrozenCorruptedParty
             {
-                RunId = $"native-party-{count}-{ascension}", HostNetId = 1,
-                HostProfileUuid = participants[0].ProfileUuid, Participants = participants,
-                GroupKey = SuccessorGroup.Key(participants.Select(participant => participant.ProfileUuid)),
-                Lineage = null
-            };
-            var frozen = origin with
-            {
-                Lineage = new CorruptedPartyEnvelope
+                RunId = $"native-party-{count}-{ascension}", HostNetId = 1, Participants = participants,
+                // Reversed members prove counterparts are matched by NetId, not list order.
+                Lineage = new CorruptedPartySource
                 {
-                    HostProfileUuid = origin.HostProfileUuid, GroupKey = origin.GroupKey, Revision = 1,
-                    TerminalRunId = "prior-" + origin.RunId, Outcome = "ArchitectWin",
-                    Members = participants.Select((participant, index) =>
-                        new CorruptedPartyMember(participant.ProfileUuid, snapshots[index])).Reverse().ToArray()
+                    SourceStartTime = 1,
+                    Members = participants.Select((netId, index) =>
+                        new CorruptedPartyMember(netId, snapshots[index])).Reverse().ToArray()
                 }
             };
-            frozen.Validate(players.Select(player => player.NetId).ToArray(), 1);
-            state.BindOrigin(origin);
+            frozen.Validate(participants, 1);
+            state.Id = frozen.RunId;
+            state.BindNetworkOrigin(participants, 1);
             state.EnterParty(frozen);
         }
         var savedCharacters = snapshots.Select(snapshot => ModelDb.All.OfType<CharacterModel>()
@@ -593,14 +587,6 @@ internal static class NativePartyPlaytest
     {
         var music = ArchitectMusicPlaytest.AssertEliteMusic();
         var state = ArchitectRun.Get(run);
-        Require(CorruptedPlayerStore.Commit($"elite-defeat-prior-{run.Players.Count}", "ArchitectWin",
-            CorruptedPlayerSnapshot.Capture(run.Players[0])) != null, "seed the previous solo opponent");
-        if (state.EntryParty is { } party)
-            CorruptedPartyStore.Commit(CorruptedPlayerStore.ProfileDirectory, party.HostProfileUuid,
-                party, "ArchitectWin", party.Lineage!.Members);
-        var directory = CorruptedPlayerStore.ProfileDirectory;
-        var before = Directory.GetFiles(directory, "*", SearchOption.AllDirectories)
-            .ToDictionary(path => path, File.ReadAllBytes);
 
         if (run.Players.Count > 1)
         {
@@ -618,14 +604,16 @@ internal static class NativePartyPlaytest
             screen.GetNode<NGameOverContinueButton>("%ContinueButton").IsEnabled);
         ArchitectMusicPlaytest.AssertStopped(music);
         Require(run.IsGameOver && run.CurrentRoom?.IsVictoryRoom == true &&
-            state.Outcome == null && state.SnapshotRevision == null && !ArchitectEnding.IsActive(run),
+            state.Outcome == null && !ArchitectEnding.IsActive(run),
             "Elite defeat uses the native victory screen without an Architect outcome or corruption ending");
         if (RunManager.Instance.ShouldSave)
+        {
             Require(RunManager.Instance.History is { Win: true },
                 "Elite defeat keeps the Act 3 victory, so Ascension still unlocks");
-        Require(before.Keys.Order().SequenceEqual(Directory.GetFiles(directory, "*", SearchOption.AllDirectories).Order()) &&
-            before.All(file => File.ReadAllBytes(file.Key).SequenceEqual(file.Value)),
-            "Elite defeat preserves every solo/party snapshot and backup byte-for-byte");
+            Require(!RunManager.Instance.History!.MapPointHistory.Any(act => act.Any(point =>
+                    point.Rooms.Any(room => room.ModelId == ArchitectModels.EncounterId))),
+                "Elite defeat never fought the Architect, so its history cannot become a Successor Source");
+        }
         await NativeDemoPlaytest.Capture($"elite-defeat-{run.Players.Count}");
         MainFile.Logger.Info($"ELITE DEFEAT PASSED: {run.Players.Count} players; native victory; no capture or lineage changes.");
     }

@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+- Corrupted Players now come from the game's run history, which Steam Cloud
+  syncs, instead of separate mod files. Opponents follow you to another
+  computer, and a co-op host who continues a run on a different computer no
+  longer blocks the whole party at Act 4.
+- Co-op parties are matched by Steam account; the mod no longer keeps its own
+  profile identity file.
+- Dread and Daily runs now keep their own Corrupted Players, separate from
+  Standard.
+- Cards from a missing mod become Deprecated Cards that the Corrupted Player can
+  still play, instead of blocking Act 4. A missing character makes the visit a
+  First Visit.
+- The "View Corrupted Deck" reset (10 right clicks) now sets the opponent aside
+  without deleting anything.
+
 ## 1.7.0 Changes
 
 Released December 11, 2026 at 9:18 p.m. PST.

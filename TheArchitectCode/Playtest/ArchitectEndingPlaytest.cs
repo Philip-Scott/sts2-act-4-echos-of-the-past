@@ -88,7 +88,6 @@ internal static class ArchitectEndingPlaytest
         var music = ArchitectMusicPlaytest.AssertPlaying();
         if (!loss && run.Players.Count > 1)
             await CreatureCmd.Kill(run.Players.Last().Creature, true);
-        var revision = manager.ShouldSave ? CorruptedPlayerStore.Load()?.Revision ?? 0 : 0;
         if (loss)
             await CreatureCmd.Kill(run.Players.Select(player => player.Creature).ToArray(), true);
         else
@@ -126,11 +125,7 @@ internal static class ArchitectEndingPlaytest
         var outcome = loss ? "ArchitectLoss" : "ArchitectWin";
         Require(ArchitectRun.Get(run).Outcome == outcome, "binding does not change the combat outcome");
         if (manager.ShouldSave)
-        {
-            var saved = CorruptedPlayerStore.Load() ?? throw new InvalidOperationException("Ending snapshot missing.");
-            Require(saved.Revision == revision + 1 && saved.Outcome == outcome &&
-                saved.TerminalRunId == ArchitectRun.Get(run).Id, "one terminal snapshot, even after the animation");
-        }
+            Require(PlaytestSuccessor.RecordedAsSource(run), "the ended run's native history is the next Successor Source");
         var screen = NOverlayStack.Instance!.Peek();
         var endingMusic = ArchitectMusicPlaytest.AssertEndingMusic(allowFinished: true);
         await manager.WinRun();

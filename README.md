@@ -32,23 +32,28 @@ the saved encounter.
 
 If a saved opponent crashes or cannot load, right-click its "View Corrupted Deck"
 button 10 times in a row. Exhaust effects start on the fourth click; the tenth
-burns the button and deletes the saved opponent and its backups. A left click,
-another input, or leaving the screen cancels the sequence.
-The solo button clears only the active profile's solo opponent. In co-op, only
-the host can reset, and only that host's exact party is cleared. Unready before
-using the failsafe.
+burns the button and sets that opponent aside, so the next Act 4 is a First Visit
+until another run fights the Architect. A left click, another input, or leaving
+the screen cancels the sequence.
+The solo button sets aside only the active profile's solo opponent. In co-op, only
+the host can reset, and only that exact party is affected. Unready before
+using the failsafe. A reset is remembered on that computer only.
 Using a Continue-menu button also clears the opponent frozen in that ongoing
 run, without deleting the run or changing the players' decks. Continue the run
 to fight the Architect directly. A co-op Continue reset closes the lobby; reopen
 it and have the party rejoin to receive the corrected save.
 
-Whether you win or lose against the Architect, the mod saves your build as your
-next opponent. The mod stores saves on your computer and does not sync them through Steam Cloud.
-Every co-op participant saves the complete party locally, so anyone can host the
-next run with the same opponents. Changing a participant starts a separate history.
-Keep the same character and content mods enabled.
-If the game cannot load a saved card model or synchronize the party, the mod
-blocks entry and reports an error. Changing hosts during an ongoing run is not supported.
+Whether you win or lose against the Architect, your final build becomes your
+next opponent. The mod reads it from the game's own run history, which Steam
+Cloud syncs, so your opponents follow you to another computer. Steam Cloud keeps
+your newest 100 runs. Every co-op participant's history holds the complete party,
+so anyone can host the next run with the same opponents. Changing a participant
+starts a separate history. Dying to the Corrupted Player Elite keeps the previous
+opponent. Standard, Dread, Blitz and Daily runs keep separate opponents, and
+custom runs use their mode's opponents.
+If an opponent's character mod is missing, Act 4 is a First Visit. Cards from a
+missing mod become Deprecated Cards, which the Corrupted Player can still play.
+Changing hosts during an ongoing run is not supported.
 
 ### Blitz
 

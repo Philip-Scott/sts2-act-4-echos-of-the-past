@@ -5,7 +5,6 @@ using MegaCrit.Sts2.Core.Multiplayer;
 using MegaCrit.Sts2.Core.Multiplayer.Game;
 using MegaCrit.Sts2.Core.Multiplayer.Serialization;
 using MegaCrit.Sts2.Core.Runs;
-using TheArchitect.TheArchitectCode.Acts;
 using TheArchitect.TheArchitectCode.CorruptedPlayerCombat;
 using TheArchitect.TheArchitectCode.Lifecycle;
 using TheArchitect.TheArchitectCode.Persistence;
@@ -64,9 +63,8 @@ public static class ArchitectMultiplayer
             throw new InvalidOperationException("Architect multiplayer requires a native host/client service.");
         return new PartySynchronizer(new PartySyncEnvironment(
             ArchitectRun.Get(state), state.Players.Select(player => player.NetId).ToArray(),
-            net.NetId, host, state.Rng.Seed, state.Act is ArchitectAct,
-            CorruptedPlayerStore.GetProfileUuid,
-            (profile, participants) => CorruptedPartyStore.Load(HistoryDirectory(state), profile, participants),
+            net.NetId, host, state.Rng.Seed,
+            players => RunHistorySource.Party(state.GameMode, players),
             ValidateContent,
             (packet, target) =>
             {
@@ -89,20 +87,6 @@ public static class ArchitectMultiplayer
         else
             MainFile.Logger.Warn($"Dropped Architect party {message.Kind} from {sender}: no active multiplayer run.");
     }
-
-    internal static long RecordOutcome(IRunState run, string outcome)
-    {
-        var state = ArchitectRun.Get(run);
-        var frozen = state.EntryParty ?? throw new InvalidOperationException("Architect terminal party was never synchronized.");
-        frozen.Validate(run.Players.Select(player => player.NetId).ToArray(), frozen.HostNetId);
-        var members = frozen.Participants.Select(participant => new CorruptedPartyMember(participant.ProfileUuid,
-            CorruptedPlayerSnapshot.Capture(run.Players.Single(player => player.NetId == participant.NetId)))).ToArray();
-        return CorruptedPartyStore.Commit(HistoryDirectory(run),
-            CorruptedPlayerStore.GetProfileUuid(), frozen, outcome, members);
-    }
-
-    private static string HistoryDirectory(IRunState run) =>
-        CorruptedPlayerStore.HistoryDirectory(CorruptedPlayerStore.HistoryFor(run.GameMode));
 
     private static void ValidateContent(FrozenCorruptedParty party)
     {
