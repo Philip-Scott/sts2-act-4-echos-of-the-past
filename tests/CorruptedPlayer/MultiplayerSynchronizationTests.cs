@@ -70,6 +70,22 @@ internal static class MultiplayerSynchronizationTests
             Check(((Task)stale).ContinueWith(_ => { }).Wait(5000) && stale.IsCanceled);
             Check(abandoned.Peers.Values.All(peer => peer.Errors.Count == 0));
         });
+        test("clients retry until a lost party packet is delivered instead of timing out", () =>
+        {
+            var network = new Network(3, TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(10));
+            network.DroppedPrepares[30] = 2;
+            network.Start();
+            var tasks = network.Peers.Values.Select(peer => peer.Sync.EnsureEntry()).ToArray();
+            var waited = System.Diagnostics.Stopwatch.StartNew();
+            while (!tasks.All(task => task.IsCompleted) && waited.Elapsed < TimeSpan.FromSeconds(5))
+            {
+                network.Pump();
+                Thread.Sleep(5);
+            }
+            Check(network.DroppedPrepares[30] == 0, "The test did not drop the client's first party packets.");
+            Check(tasks.All(task => task.IsCompletedSuccessfully), "Entry did not recover from a lost party packet.");
+            Check(network.Peers.Values.All(peer => peer.State.Entered && peer.Errors.Count == 0));
+        });
         test("host lineage corruption is broadcast and never replaced with local client snapshots", () =>
         {
             var network = new Network(2) { RejectLineageRead = true };
@@ -214,18 +230,21 @@ internal static class MultiplayerSynchronizationTests
         internal readonly Dictionary<ulong, Peer> Peers = [];
         internal readonly ulong[] PlayerIds;
         internal readonly HashSet<ulong> HeldAcknowledgements = [];
-        private readonly Queue<(ulong Sender, ulong Target, ArchitectPartyPacket Message)> messages = [];
+        private readonly System.Collections.Concurrent.ConcurrentQueue<(ulong Sender, ulong Target, ArchitectPartyPacket Message)> messages = [];
+        internal readonly Dictionary<ulong, int> DroppedPrepares = [];
         private readonly List<(ulong Sender, ulong Target, ArchitectPartyPacket Message)> held = [];
         internal CorruptedPartySource? Lineage;
         internal int LineageReads, ClientLineageReads, LargestPacket, PrepareChunks;
         internal ulong? RejectContentFor, CrashContentFor;
         internal bool Current = true;
         private readonly TimeSpan? timeout;
+        private readonly TimeSpan? retryInterval;
         internal bool RejectLineageRead;
 
-        internal Network(int count, TimeSpan? timeout = null)
+        internal Network(int count, TimeSpan? timeout = null, TimeSpan? retryInterval = null)
         {
             this.timeout = timeout;
+            this.retryInterval = retryInterval;
             PlayerIds = Enumerable.Range(1, count).Select(index => (ulong)index * 10).ToArray();
             var card = JsonSerializer.Deserialize<JsonElement>("""{"id":"CARD.STRIKE_IRONCLAD"}""");
             var members = PlayerIds.Select(id => new CorruptedPartyMember(id,
@@ -257,7 +276,7 @@ internal static class MultiplayerSynchronizationTests
                         throw new NullReferenceException("Native model lookup crashed.");
                 },
                 (packet, target) => Send(id, packet, target), errors.Add, () => true,
-                IsCurrent: () => Current, Timeout: timeout);
+                IsCurrent: () => Current, Timeout: timeout, RetryInterval: retryInterval);
             Peers[id] = new Peer(state, new PartySynchronizer(environment), errors);
         }
 
@@ -275,6 +294,12 @@ internal static class MultiplayerSynchronizationTests
                          sender == 10 ? PlayerIds.Where(id => id != sender).ToArray() : new ulong[] { 10 })
             {
                 var delivery = (sender, recipient, packet);
+                if (packet.Kind == ArchitectPartyMessageKind.Prepare &&
+                    DroppedPrepares.TryGetValue(recipient, out var drops) && drops > 0)
+                {
+                    DroppedPrepares[recipient] = drops - 1;
+                    continue;
+                }
                 if (packet.Kind == ArchitectPartyMessageKind.Acknowledge && HeldAcknowledgements.Contains(sender))
                     held.Add(delivery);
                 else

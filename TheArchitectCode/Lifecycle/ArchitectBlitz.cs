@@ -1,5 +1,4 @@
 using HarmonyLib;
-using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.Hooks;
 using MegaCrit.Sts2.Core.Map;
@@ -27,17 +26,12 @@ internal static class BlitzArchitectMapPatch
 [HarmonyPatch(typeof(BlitzRunModel), nameof(BlitzRunModel.TryReplaceDefaultRoomRewards))]
 internal static class BlitzAct3BossRewardsPatch
 {
-    private static readonly Func<Player, CardRarity, CardCreationOptions> CardRewardOptions =
-        AccessTools.MethodDelegate<Func<Player, CardRarity, CardCreationOptions>>(
-            AccessTools.Method(typeof(BlitzRunModel), "GetCardRewardOptions") ??
-            throw new MissingMethodException("The Blitz card reward options changed."));
-
     private static void Postfix(Player player, List<Reward> rewards, AbstractRoom room, ref bool __result)
     {
         if (__result || room.RoomType != RoomType.Boss ||
             player.RunState is not { CurrentActIndex: 2 } run || run.Acts.Any(act => act is ArchitectAct))
             return;
-        rewards.Add(new CardReward(CardRewardOptions(player, CardRarity.Rare), 3, player));
+        rewards.Add(new CardReward(BlitzRunModel.GetCardRewardOptions(player, room.RoomType), 3, player));
         rewards.Add(new PotionReward(player));
         __result = true;
     }

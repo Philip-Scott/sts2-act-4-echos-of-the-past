@@ -26,6 +26,7 @@
     <Compile Include="../../TheArchitectCode/CorruptedPlayerCombat/CorruptedPlayerBuffs.cs" Link="CorruptedPlayerBuffs.cs" />
     <Compile Include="../../TheArchitectCode/CorruptedPlayerCombat/NativeCardSupport.cs" Link="NativeCardSupport.cs" />
     <Compile Include="../../TheArchitectCode/CorruptedPlayerCombat/NativeDownfallApi.cs" Link="NativeDownfallApi.cs" />
+    <Compile Include="../../TheArchitectCode/Multiplayer/CustomMessageIds.cs" Link="CustomMessageIds.cs" />
     <Compile Include="../../TheArchitectCode/Playtest/ArchitectHistorySetup.cs" Link="ArchitectHistorySetup.cs" />
     <Compile Include="../../TheArchitectCode/Lifecycle/ArchitectHistoryIcons.cs" Link="ArchitectHistoryIcons.cs" />
     <Compile Include="../../TheArchitectCode/Lifecycle/ArchitectMusic.cs" Link="ArchitectMusic.cs" />

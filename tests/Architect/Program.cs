@@ -216,6 +216,7 @@ ArchitectMusicTests.Run(Test);
 HandheldMirrorTests.Run(Test, Check);
 NativeCardSupportTests.Run(Test, Check);
 NativeDownfallApiTests.Run(Test, Check);
+CustomMessageIdTests.Run(Test, Check);
 CorruptedPartyTests.Run(Test, Check);
 CorruptedEnemyUiTests.Run(Test, Check);
 InvincibleCounterTests.Run(Test, Check);

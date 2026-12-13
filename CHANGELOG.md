@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.7.2 Changes
+
+- Fixed Blitz runs stopping after the Act 3 boss. The rewards screen and
+  Continue button never appeared, and loading the save failed with an internal
+  error.
+- Co-op Act 4 entry now recovers when a player misses the party data, instead
+  of stalling and failing after 45 seconds. The host's log also records why a
+  player rejected the party.
+- Fixed some co-op players never receiving the mod's multiplayer messages,
+  which blocked Act 4 and hid the Corrupted deck preview. Their logs showed
+  "first byte 128 that is not a valid message ID". Every player must update,
+  because the mod's messages now use different ids.
+
 ## 1.7.1 Changes
 
 Released December 12, 2026 at 12:15 a.m. PST.

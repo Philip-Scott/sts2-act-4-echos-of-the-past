@@ -30,7 +30,8 @@ internal sealed record PartySyncEnvironment(
     Func<bool> IsConnected,
     Action<string>? Log = null,
     Func<bool>? IsCurrent = null,
-    TimeSpan? Timeout = null);
+    TimeSpan? Timeout = null,
+    TimeSpan? RetryInterval = null);
 
 // The host selects the Corrupted Party from its own Run History and freezes it; peers only validate content.
 internal sealed class PartySynchronizer
@@ -93,7 +94,15 @@ internal sealed class PartySynchronizer
         {
             Fail(failure);
         }
-        if (await Task.WhenAny(ready.Task, Task.Delay(environment.Timeout ?? TimeSpan.FromSeconds(45))) != ready.Task)
+        var deadline = DateTime.UtcNow + (environment.Timeout ?? TimeSpan.FromSeconds(45));
+        var retry = environment.RetryInterval ?? TimeSpan.FromSeconds(5);
+        while (!ready.Task.IsCompleted && DateTime.UtcNow < deadline)
+        {
+            var wait = deadline - DateTime.UtcNow;
+            if (await Task.WhenAny(ready.Task, Task.Delay(wait < retry ? wait : retry)) != ready.Task)
+                Retry();
+        }
+        if (!ready.Task.IsCompleted)
         {
             // The run may have been abandoned (quit to menu/reload) while this entry was pending.
             if (environment.IsCurrent?.Invoke() == false)
@@ -106,6 +115,25 @@ internal sealed class PartySynchronizer
                     "All original participants must be connected with matching mod content.");
         }
         await ready.Task;
+    }
+
+    // Lost packets would otherwise stall entry until the timeout; the host answers repeats idempotently.
+    private void Retry()
+    {
+        if (IsHost || committed || error != null || !requested)
+            return;
+        Log($"Retrying Architect party synchronization ({Describe()}).");
+        try
+        {
+            if (consensus == null)
+                Send(ArchitectPartyMessageKind.EntryRequest);
+            else
+                Send(ArchitectPartyMessageKind.Acknowledge, digest: consensus.Digest);
+        }
+        catch (Exception failure)
+        {
+            Fail(failure);
+        }
     }
 
     internal void Receive(ArchitectPartyPacket message, ulong sender)
@@ -124,7 +152,9 @@ internal sealed class PartySynchronizer
                 throw new JsonException("Invalid Architect multiplayer message.");
             if (error != null)
             {
-                Log($"Ignoring Architect party {message.Kind} from {sender} after an earlier failure: {error}");
+                Log($"Ignoring Architect party {message.Kind} from {sender} after an earlier failure: {error}" +
+                    (message.Kind is ArchitectPartyMessageKind.Reject or ArchitectPartyMessageKind.Failure
+                        ? $" Their reason: {message.Payload}" : ""));
                 if (IsHost && sender != host)
                     Send(ArchitectPartyMessageKind.Failure, error, target: sender);
                 return;
