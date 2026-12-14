@@ -1,8 +1,10 @@
 # Publishing 1.7.2 - Act 4: Echos of the Past
 
-## Prepared 1.7.2
+## Published 1.7.2
 
-Not yet published. Requires public-beta **v0.115.0** and BaseLib **3.4.8**.
+Steam accepted the content-only update to item **3799307965** on
+December 13, 2026 at **6:23 p.m. PST**, from preparation checkpoint `510f32c`.
+Requires public-beta **v0.115.0** and BaseLib **3.4.8**.
 Fixes Blitz runs stopping after the Act 3 boss and co-op Act 4 entry stalling
 when a player misses party data or the mod's multiplayer messages. Every co-op
 player must update. The upload workspace is

@@ -3,7 +3,8 @@
 **Your past is the final boss.**
 
 This bugfix update from **1.7.1** fixes Blitz runs stopping after the Act 3 boss
-and co-op parties stalling at Act 4 entry. Not yet published.
+and co-op parties stalling at Act 4 entry.
+Published to Steam Workshop on December 13, 2026.
 
 ## What's new
 

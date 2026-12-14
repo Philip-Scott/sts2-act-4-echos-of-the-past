@@ -2,6 +2,8 @@
 
 ## 1.7.2 Changes
 
+Released December 13, 2026 at 6:23 p.m. PST.
+
 - Fixed Blitz runs stopping after the Act 3 boss. The rewards screen and
   Continue button never appeared, and loading the save failed with an internal
   error.
