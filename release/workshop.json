@@ -1,6 +1,6 @@
 {
   "title": "Act 4: Echos of the Past",
-  "changeNote": "## 1.7.1 Changes\n\n- Corrupted Players now come from the game's run history, which Steam Cloud syncs, instead of separate mod files. Opponents follow you to another computer.\n- Co-op: a host who continues a run on a different computer no longer blocks the whole party at Act 4. Parties are matched by Steam account.\n- Dread and Daily runs now keep their own Corrupted Players, separate from Standard.\n- Cards from a missing mod become Deprecated Cards the Corrupted Player can still play. A missing character makes the visit a First Visit.\n- The \"View Corrupted Deck\" reset (10 right clicks) now sets the opponent aside without deleting anything.\n",
+  "changeNote": "## 1.7.2 Changes\n\n- Fixed Blitz runs stopping after the Act 3 boss: the rewards screen and Continue button never appeared, and loading the save failed.\n- Co-op: Act 4 entry now recovers when a player misses the party data, instead of stalling and failing after 45 seconds.\n- Co-op: fixed some players never receiving the mod's multiplayer messages, which blocked Act 4 and hid the Corrupted deck preview. Every player must update.\n",
   "dependencies": [
     3737335127
   ]

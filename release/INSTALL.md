@@ -1,4 +1,4 @@
-# Act 4: Echos of the Past 1.7.1
+# Act 4: Echos of the Past 1.7.2
 
 Previously named The Architect. This is the same mod and Workshop item:
 the internal ID and `TheArchitect` installation folder are unchanged.
