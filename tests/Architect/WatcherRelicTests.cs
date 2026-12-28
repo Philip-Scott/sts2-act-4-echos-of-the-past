@@ -68,8 +68,8 @@ internal static class WatcherRelicTests
             (RelicModel Relic, string Key, int Amount)[] values =
             [
                 (ModelDb.Relic<TheLastWish>(), "Gold", 99),
-                (ModelDb.Relic<TheLastWish>(), "PlatingPower", 4),
-                (ModelDb.Relic<TheLastWish>(), "StrengthPower", 1),
+                (ModelDb.Relic<TheLastWish>(), "PlatingPower", 8),
+                (ModelDb.Relic<TheLastWish>(), "StrengthPower", 2),
                 (ModelDb.Relic<GoldenEye>(), "Scry", 8),
                 (ModelDb.Relic<DeusExMachina>(), "Cards", 3),
                 (ModelDb.Relic<NurembergEgg>(), "Cards", 12),
@@ -77,6 +77,7 @@ internal static class WatcherRelicTests
                 (ModelDb.Relic<RitualDaggerRelic>(), "RitualPower", 1),
                 (ModelDb.Relic<RitualDaggerRelic>(), "VulnerablePower", 3),
                 (ModelDb.Relic<VioletLotus>(), "Cards", 2),
+                (ModelDb.Relic<VioletLotus>(), "CalmCards", 3),
                 (ModelDb.Relic<DevaFormRelic>(), "Energy", 1)
             ];
             foreach (var (relic, key, amount) in values)
@@ -94,8 +95,8 @@ internal static class WatcherRelicTests
                 var other = Player();
                 Owned<TheLastWish>(owner).BeforeCombatStart().GetAwaiter().GetResult();
                 Owned<RitualDaggerRelic>(owner).BeforeCombatStart().GetAwaiter().GetResult();
-                Check(owner.Creature.GetPower<PlatingPower>()?.Amount == 4);
-                Check(owner.Creature.GetPower<StrengthPower>()?.Amount == 1);
+                Check(owner.Creature.GetPower<PlatingPower>()?.Amount == 8);
+                Check(owner.Creature.GetPower<StrengthPower>()?.Amount == 2);
                 Check(owner.Creature.GetPower<RitualPower>()?.Amount == 1);
                 Check(owner.Creature.GetPower<VulnerablePower>()?.Amount == 3);
                 Check(owner.Creature.GetPower<VulnerablePower>()?.GetType() == typeof(VulnerablePower));
@@ -138,7 +139,7 @@ internal static class WatcherRelicTests
             Check(RandomDeckEnchantments.Select(owner, ModelDb.Enchantment<Sown>(), 3).Count == 1);
         });
 
-        test("Watcher enchantment offers: require three or four eligible cards without spending RNG", () =>
+        test("Watcher enchantment offers: require three or five eligible cards without spending RNG", () =>
         {
             var owner = Player();
             var expected = new PlayerRngSet(987UL);
@@ -146,11 +147,11 @@ internal static class WatcherRelicTests
             var enchanted = Card<StrikeIronclad>(owner, owner.Deck);
             enchanted.EnchantInternal(ModelDb.Enchantment<Glam>().ToMutable(), 1);
             Card<StrikeIronclad>(Player(), owner.Deck);
-            for (var count = 0; count <= 4; count++)
+            for (var count = 0; count <= 5; count++)
             {
                 Check(DeusExMachina.CanReceive(owner) == (count >= 3));
-                Check(VioletLotus.CanReceive(owner) == (count >= 4));
-                if (count < 4) Card<StrikeIronclad>(owner, owner.Deck);
+                Check(VioletLotus.CanReceive(owner) == (count >= 5));
+                if (count < 5) Card<StrikeIronclad>(owner, owner.Deck);
             }
             Check(owner.PlayerRng.Rewards.NextInt(1000) == expected.Rewards.NextInt(1000));
         });
@@ -178,13 +179,13 @@ internal static class WatcherRelicTests
             Check(first.Select(o => o.ModelForOption.Id).SequenceEqual(
                 pools.Roll(Random(), ancient).Select(o => o.ModelForOption.Id)));
             Check(pools.AllOptions.Count() == 5, "Rolling must not permanently discard ineligible options.");
-            for (var i = 0; i < 3; i++) Card<StrikeIronclad>(owner, owner.Deck);
+            for (var i = 0; i < 4; i++) Card<StrikeIronclad>(owner, owner.Deck);
             Check(deus.RelicCanSpawnAtCustomAncient(ancient) && !lotus.RelicCanSpawnAtCustomAncient(ancient));
             Card<StrikeIronclad>(owner, owner.Deck);
             Check(deus.RelicCanSpawnAtCustomAncient(ancient) && lotus.RelicCanSpawnAtCustomAncient(ancient));
         });
 
-        test("Watcher enchantments: native application gives three Sown or two Wrath plus two Calm", () =>
+        test("Watcher enchantments: native application gives three Sown or two Wrath plus three Calm", () =>
         {
             var owner = Player();
             for (var i = 0; i < 10; i++) Card<StrikeIronclad>(owner, owner.Deck);
@@ -193,10 +194,10 @@ internal static class WatcherRelicTests
             var preserved = existing.Enchantment;
             Check(RandomDeckEnchantments.Apply(owner, ModelDb.Enchantment<Sown>(), 3).Count == 3);
             Check(RandomDeckEnchantments.Apply(owner, ArchitectModels.WrathEnchantment, 2).Count == 2);
-            Check(RandomDeckEnchantments.Apply(owner, ArchitectModels.CalmEnchantment, 2).Count == 2);
+            Check(RandomDeckEnchantments.Apply(owner, ArchitectModels.CalmEnchantment, 3).Count == 3);
             Check(owner.Deck.Cards.Count(c => c.Enchantment is Sown) == 3);
             Check(owner.Deck.Cards.Count(c => c.Enchantment is Wrath) == 2);
-            Check(owner.Deck.Cards.Count(c => c.Enchantment is Calm) == 2);
+            Check(owner.Deck.Cards.Count(c => c.Enchantment is Calm) == 3);
             Check(ReferenceEquals(existing.Enchantment, preserved));
         });
 

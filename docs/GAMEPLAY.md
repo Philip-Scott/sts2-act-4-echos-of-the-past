@@ -106,14 +106,14 @@ use the native multiplayer synchronization. Candidates have equal weights within
 
 | Category | Relic | Effect |
 | --- | --- | --- |
-| Preparation | The Last Wish | Gain 99 Gold. Start combat with 4 Plating and 1 Strength. |
+| Preparation | The Last Wish | Gain 99 Gold. Start combat with 8 Plating and 2 Strength. |
 | Preparation | Golden Eye | Scry 8 at the start of combat. |
 | Preparation | Orange Pearl | Start combat with 1 Artifact. |
 | Preparation | Medieval Meal | Gain 20 maximum HP and receive two potion rewards and one rare-card reward. |
 | Discipline | Loose Thread | Draw +1 on your first three turns. |
 | Discipline | Diamond Hand | After the opening draw, apply combat-only Glam to a random eligible unenchanted card in hand. |
 | Discipline | Deus Ex Machina | Upon pickup, enchant 3 random eligible deck cards with Sown. |
-| Discipline | Violet Lotus | Upon pickup, enchant 2 random deck cards with Wrath and 2 other cards with Calm. |
+| Discipline | Violet Lotus | Upon pickup, enchant 2 random deck cards with Wrath and 3 other cards with Calm. |
 | Transcendence | Nuremberg Egg | The 12th card played each combat is replayed twice, then the original Exhausts. Its counter hides after the replay sequence and returns next combat. |
 | Transcendence | Forgotten Ritual | Start combat with 1 Ritual and 3 Vulnerable. |
 | Transcendence | Deva Form | After the first mid-combat reshuffle, gain 1 additional Energy at the start of each subsequent turn. Does not stack. |
@@ -135,7 +135,7 @@ The Watcher's Ancient arrival plays Mantra with Divinity ambience, which continu
 through choosing a gift and viewing the map until entering the next floor.
 All six sounds use native SFX/master volume, background mute, and pause behavior;
 they do not replace the game's music or other ambience.
-Deus Ex Machina and Violet Lotus are offered only when at least three or four
+Deus Ex Machina and Violet Lotus are offered only when at least three or five
 eligible unenchanted cards remain, respectively. If another pickup effect changes
 the deck before a copied relic resolves, it enchants the remaining eligible cards
 without replacing existing enchantments and logs the shortfall.

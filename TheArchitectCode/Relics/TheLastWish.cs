@@ -18,7 +18,7 @@ public sealed class TheLastWish : UnwrittenRelic
 {
     public override bool HasUponPickupEffect => true;
     protected override IEnumerable<DynamicVar> CanonicalVars =>
-        [new GoldVar(99), new PowerVar<PlatingPower>(4), new PowerVar<StrengthPower>(1)];
+        [new GoldVar(99), new PowerVar<PlatingPower>(8), new PowerVar<StrengthPower>(2)];
     protected override IEnumerable<IHoverTip> ExtraHoverTips =>
         [HoverTipFactory.FromPower<PlatingPower>(), HoverTipFactory.FromPower<StrengthPower>()];
 

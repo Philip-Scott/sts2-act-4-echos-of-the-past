@@ -277,11 +277,11 @@ internal static class WatcherRelicPlaytest
         await wish.BeforeCombatStart();
         var dagger = (Relics.RitualDagger)await Obtain("RITUAL_DAGGER", player);
         await dagger.BeforeCombatStart();
-        Require(player.Creature.GetPowerAmount<PlatingPower>() == 4 &&
-            player.Creature.GetPowerAmount<StrengthPower>() == 1 &&
+        Require(player.Creature.GetPowerAmount<PlatingPower>() == 8 &&
+            player.Creature.GetPowerAmount<StrengthPower>() == 2 &&
             player.Creature.GetPowerAmount<RitualPower>() == 1 &&
             player.Creature.GetPowerAmount<VulnerablePower>() == 3,
-            "Native opening hooks apply 4 Plating, 1 Strength, 1 Ritual and ordinary 3 Vulnerable.");
+            "Native opening hooks apply 8 Plating, 2 Strength, 1 Ritual and ordinary 3 Vulnerable.");
         var before = player.Deck.Cards.ToDictionary(card => card, card => card.Enchantment?.Id);
         Require(DeusExMachina.CanReceive(player) && VioletLotus.CanReceive(player),
             "Disposable base deck is eligible for both enchantment pickups.");
@@ -289,8 +289,8 @@ internal static class WatcherRelicPlaytest
         await Obtain("VIOLET_LOTUS", player);
         Require(player.Deck.Cards.Count(card => card.Enchantment is Sown) == 3 &&
             player.Deck.Cards.Count(card => card.Enchantment is Wrath) == 2 &&
-            player.Deck.Cards.Count(card => card.Enchantment is Calm) == 2,
-            "Real pickup commands enchant three Sown and four different stance cards.");
+            player.Deck.Cards.Count(card => card.Enchantment is Calm) == 3,
+            "Real pickup commands enchant three Sown and five different stance cards.");
         Require(before.Where(pair => pair.Value != null).All(pair => pair.Key.Enchantment?.Id == pair.Value),
             "Native random enchantment pickups never replace existing enchantments.");
         foreach (var card in player.Deck.Cards.Where(card => card.Enchantment != null))

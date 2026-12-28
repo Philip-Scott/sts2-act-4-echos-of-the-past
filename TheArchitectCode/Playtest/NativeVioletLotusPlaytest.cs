@@ -26,7 +26,7 @@ internal static class NativeVioletLotusPlaytest
         await RelicCmd.Obtain(ArchitectModels.VioletLotus.ToMutable(), player);
         var calm = Enchanted(player, ArchitectModels.CalmEnchantmentId);
         var wrath = Enchanted(player, ArchitectModels.WrathEnchantmentId);
-        Require(calm.Length == 2 && wrath.Length == 2, $"Violet Lotus enchants two Calm and two Wrath cards " +
+        Require(calm.Length == 3 && wrath.Length == 2, $"Violet Lotus enchants three Calm and two Wrath cards " +
             $"(calm={string.Join(",", calm)}, wrath={string.Join(",", wrath)})");
 
         // A long session tiers up the game's enchantment preload enumeration before a later reload.
