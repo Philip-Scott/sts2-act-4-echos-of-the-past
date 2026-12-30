@@ -5,6 +5,7 @@
 - The Last Wish now starts combat with 8 Plating and 2 Strength, up from 4 and 1.
 - Violet Lotus now enchants 3 cards with Calm, up from 2. It is offered only when
   at least 5 cards in your deck can be enchanted, up from 4.
+- Forgotten Ritual now starts combat with 2 Ritual, up from 1.
 
 ## 1.7.2 Changes
 

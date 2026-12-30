@@ -279,9 +279,9 @@ internal static class WatcherRelicPlaytest
         await dagger.BeforeCombatStart();
         Require(player.Creature.GetPowerAmount<PlatingPower>() == 8 &&
             player.Creature.GetPowerAmount<StrengthPower>() == 2 &&
-            player.Creature.GetPowerAmount<RitualPower>() == 1 &&
+            player.Creature.GetPowerAmount<RitualPower>() == 2 &&
             player.Creature.GetPowerAmount<VulnerablePower>() == 3,
-            "Native opening hooks apply 8 Plating, 2 Strength, 1 Ritual and ordinary 3 Vulnerable.");
+            "Native opening hooks apply 8 Plating, 2 Strength, 2 Ritual and ordinary 3 Vulnerable.");
         var before = player.Deck.Cards.ToDictionary(card => card, card => card.Enchantment?.Id);
         Require(DeusExMachina.CanReceive(player) && VioletLotus.CanReceive(player),
             "Disposable base deck is eligible for both enchantment pickups.");
