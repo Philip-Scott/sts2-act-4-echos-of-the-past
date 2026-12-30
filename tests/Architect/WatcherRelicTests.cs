@@ -74,7 +74,7 @@ internal static class WatcherRelicTests
                 (ModelDb.Relic<DeusExMachina>(), "Cards", 3),
                 (ModelDb.Relic<NurembergEgg>(), "Cards", 12),
                 (ModelDb.Relic<NurembergEgg>(), "Replay", 2),
-                (ModelDb.Relic<RitualDaggerRelic>(), "RitualPower", 1),
+                (ModelDb.Relic<RitualDaggerRelic>(), "RitualPower", 2),
                 (ModelDb.Relic<RitualDaggerRelic>(), "VulnerablePower", 3),
                 (ModelDb.Relic<VioletLotus>(), "Cards", 2),
                 (ModelDb.Relic<VioletLotus>(), "CalmCards", 3),
@@ -97,7 +97,7 @@ internal static class WatcherRelicTests
                 Owned<RitualDaggerRelic>(owner).BeforeCombatStart().GetAwaiter().GetResult();
                 Check(owner.Creature.GetPower<PlatingPower>()?.Amount == 8);
                 Check(owner.Creature.GetPower<StrengthPower>()?.Amount == 2);
-                Check(owner.Creature.GetPower<RitualPower>()?.Amount == 1);
+                Check(owner.Creature.GetPower<RitualPower>()?.Amount == 2);
                 Check(owner.Creature.GetPower<VulnerablePower>()?.Amount == 3);
                 Check(owner.Creature.GetPower<VulnerablePower>()?.GetType() == typeof(VulnerablePower));
                 Check(other.Creature.Powers.Count == 0);

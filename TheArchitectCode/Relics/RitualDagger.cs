@@ -12,7 +12,7 @@ namespace TheArchitect.TheArchitectCode.Relics;
 public sealed class RitualDagger : UnwrittenRelic
 {
     protected override IEnumerable<DynamicVar> CanonicalVars =>
-        [new PowerVar<RitualPower>(1), new PowerVar<VulnerablePower>(3)];
+        [new PowerVar<RitualPower>(2), new PowerVar<VulnerablePower>(3)];
     protected override IEnumerable<IHoverTip> ExtraHoverTips =>
         [HoverTipFactory.FromPower<RitualPower>(), HoverTipFactory.FromPower<VulnerablePower>()];
 
