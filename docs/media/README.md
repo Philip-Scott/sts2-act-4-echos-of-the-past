@@ -11,6 +11,7 @@ The thumbnail, banner and in-game mod image have been updated to the new title.
 | `workshop-thumbnail.png` | 920 x 920 | Steam Workshop's main `image.png`, below 1 MB |
 | `release-banner.jpg` | 1920 x 1080 | README and release announcement |
 | `../../TheArchitect/mod_image.png` | 420 x 420 | In-game mod browser image, replacing the placeholder |
+| `project-icon.svg` | Vector | Project icon in the coding app, set by `iconPath` in `t3.json` |
 
 The release banner uses the repository's tower-approach illustration,
 the Architect in the upper right, and a right-facing shoulder portrait in the

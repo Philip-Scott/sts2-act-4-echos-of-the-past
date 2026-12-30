@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <title>Architect's Mask</title>
+  <defs>
+    <linearGradient id="bg" x2="0" y2="1"><stop stop-color="#34245f"/><stop offset="1" stop-color="#130f28"/></linearGradient>
+    <linearGradient id="wood" x2="1" y2="1"><stop stop-color="#ffd98a"/><stop offset="1" stop-color="#c67a35"/></linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="28" fill="url(#bg)"/>
+  <path fill="#eeeaf8" d="M27 60 38 66H90L101 60 99 80 108 84 94 95 92 107 79 106 64 122 49 106 36 107 34 95 20 84 29 80Z"/>
+  <path fill="url(#wood)" d="M35 25 46 30 52 11 63 22 74 7 81 26 93 20V68L82 88 64 99 46 88 35 68Z"/>
+  <path fill="#8c4c2a" d="M61 22 65 22 66 47 62 47ZM62 72H66L65 99H63Z"/>
+  <path fill="#1a1230" d="M39 49 60 56V68L45 66ZM89 49 68 56V68L83 66Z"/>
+  <path fill="#5fd4ff" d="M45 55 57 59V65L48 63ZM83 55 71 59V65L80 63Z"/>
+</svg>
